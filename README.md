@@ -58,15 +58,15 @@ Anyone who has tried to **export ChatGPT to PDF without cut off code blocks** or
 
 ## Installation
 
-### Option 1: Mozilla Firefox (1-Click Official Add-on)
-Install directly from Mozilla Add-ons (signed & verified):
+### Option 1: Mozilla Firefox (Official Add-on `v1.0.0` Free Core · `v1.1.1` Pro on GitHub Release)
+Install the signed Free Core directly from Mozilla Add-ons:
 👉 **[CleanPrint & AI-Chat to PDF Studio on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/cleanprint-ai-chat-to-pdf/)**
 
-*(Or download [`cleanprint-studio-firefox-amo-v1.1.0.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.0/cleanprint-studio-firefox-amo-v1.1.0.zip) from [Releases (`v1.1.0`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.0)).*
+*(Gumroad Pro buyers: while Mozilla AMO reviews `v1.1.1`, use [`cleanprint-studio-firefox-amo-v1.1.1.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.1/cleanprint-studio-firefox-amo-v1.1.1.zip) from [Releases (`v1.1.1`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.1) or your Gumroad buyer ZIP).*
 
-### Option 2: Install on Chrome, Microsoft Edge, Brave & Arc (`v1.1.0`)
+### Option 2: Install on Chrome, Microsoft Edge, Brave & Arc (`v1.1.1`)
 Load the unpacked Manifest V3 release in 20 seconds:
-1. Download **[`cleanprint-studio-edge-chromium-v1.1.0.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.0/cleanprint-studio-edge-chromium-v1.1.0.zip)** from [GitHub Releases (`v1.1.0`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.0) and unzip it to a local folder (or clone this repo and select the `./src` directory).
+1. Download **[`cleanprint-studio-edge-chromium-v1.1.1.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.1/cleanprint-studio-edge-chromium-v1.1.1.zip)** from [GitHub Releases (`v1.1.1`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.1) and unzip it to a local folder (or clone this repo and select the `./src` directory).
 2. Open your extensions management page:
    - **Chrome**: `chrome://extensions`
    - **Microsoft Edge**: `edge://extensions`
@@ -110,17 +110,18 @@ Repository layout:
   <img src="./assets/promo_3_multi_tab_pro_queue.png" alt="CleanPrint Pro Multi-Tab Print Queue with Automatic Table of Contents and Booklet Themes" width="900" />
 </p>
 
-The core reader purifier, AI-chat PDF exporter, font-size scaler, image hider, and Eco Low-Ink mode are **100% free and MIT open-source forever**. Optional one-time offline Pro keys support indie development and unlock power-user publishing workflows:
+The core reader purifier, AI-chat PDF exporter, 1-click Markdown exporter, font-size scaler, image hider, and Eco Low-Ink mode are **100% free and MIT open-source forever** (all DOM purification runs 100% locally in browser RAM). Optional one-time Gumroad License Keys support indie development and unlock power-user publishing workflows plus the local Forked-Draft Branch Comparator companion:
 
 | Capability | Free Edition (`$0` Forever) | CleanPrint Pro (`$5.99` Lifetime) | Studio All-Access (`$19` Lifetime) |
 | :--- | :---: | :---: | :---: |
-| **ChatGPT, Claude, Copilot, Gemini & DeepSeek PDF Purifier** | ✅ | ✅ | ✅ |
+| **ChatGPT, Claude, Copilot, Gemini & DeepSeek PDF & `.md` Purifier** | ✅ | ✅ | ✅ |
 | **Uncut Wrapped Code Blocks (`break-inside: avoid`) & Clean Tables** | ✅ | ✅ | ✅ |
 | **Dark Mode Eco Low-Ink Stylesheet + Hide Images Toggle** | ✅ | ✅ | ✅ |
-| **100% Local Offline Execution (Zero Cloud Uploads / Zero Tracking)** | ✅ | ✅ | ✅ |
+| **100% Local In-Browser Execution (Zero Content Uploads / Zero Tracking)** | ✅ | ✅ | ✅ |
 | **Multi-Tab Print Queue + Automatic Linked Table of Contents** | — | ✅ | ✅ |
 | **4 Pro Typography & Layout Themes** *(Academic Serif, Minimalist Swiss, 2-Column Study Sheet, 2-Up Booklet)* | — | ✅ | ✅ |
 | **Marginless Browser URL / Date / Timestamp Header Remover** | — | ✅ | ✅ |
+| **Local ChatGPT Forked-Draft Markdown Branch Comparator Companion** *(`ChatGPT_Forked_Draft_Branch_Comparator_Studio.html` + fixtures: shared turns once, Path A vs. Path B follow-ups kept separate, missing parents flagged incomplete)* | — | ✅ ([Worked Demo](https://963239327.github.io/craftleaf-studio/seo/print-chatgpt-conversation-to-pdf-cleanly.html#forkedDraftComparisonSection)) | ✅ |
 | **Unlocks All 5 CraftLeaf Studio Pro Tools** *(CleanPrint, PasteShield, IDPhoto 4×6, Invoice Studio, CardSheet)* | — | — | ✅ (Gumroad Master Key) |
 
 - 🔑 **[Get CleanPrint Pro — $5.99 One-Time Lifetime Key (Zero Subscriptions)](https://stardustdemo.gumroad.com/l/cleanprint-pro)**
