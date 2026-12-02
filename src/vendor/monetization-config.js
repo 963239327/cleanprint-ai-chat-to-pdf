@@ -15,7 +15,7 @@
     "googleSiteVerification": ""
   },
   "referrals": {
-    "rakutenInviteUrl": "",
+    "rakutenInviteUrl": "https://www.rakuten.com/r/NKG2MY",
     "telecomEsimInviteUrl": ""
   },
   "b2bServices": {
