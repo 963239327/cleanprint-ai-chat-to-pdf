@@ -9,7 +9,7 @@
     "portalUrl": "https://963239327.github.io/craftleaf-studio/"
   },
   "analytics": {
-    "goatcounterEndpoint": ""
+    "goatcounterEndpoint": "https://craftleaf-studio.goatcounter.com/count"
   },
   "seo": {
     "googleSiteVerification": "h6YblPpRepmcGCaYqXeif6rvRcA7izb5Xx2JmGQZOEk"
