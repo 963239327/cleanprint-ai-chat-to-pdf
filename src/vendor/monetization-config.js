@@ -12,7 +12,7 @@
     "goatcounterEndpoint": ""
   },
   "seo": {
-    "googleSiteVerification": ""
+    "googleSiteVerification": "h6YblPpRepmcGCaYqXeif6rvRcA7izb5Xx2JmGQZOEk"
   },
   "referrals": {
     "rakutenInviteUrl": "https://www.rakuten.com/r/NKG2MY",
