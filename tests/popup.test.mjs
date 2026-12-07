@@ -1,7 +1,7 @@
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPage, pageBody, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
-import { createExtensionApi, callsTo } from './helpers/extension-api.mjs';
+import { createExtensionApi, callsTo, deliverMessage } from './helpers/extension-api.mjs';
 import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
 import { ARTICLE } from './helpers/fixtures.mjs';
 
@@ -17,9 +17,10 @@ afterEach(() => closePages(pages));
 
 /**
  * Opens popup.html with popup.js next to the active tab `tab`. scripting.executeScript injects the real purifier.js
- * into a page built from `tabBody`; pass `studio` to stand in for the tab's window.__CleanPrintStudio instead
- * (null: the purifier is missing). The popup's injected function runs with `window.__CleanPrintStudio` pointing at
- * the tab's purifier, and its arguments and result are cloned like the browser serializes them.
+ * into a page built from `tabBody`, which gets the same extension API the way content scripts do; pass `studio` to
+ * stand in for the tab's window.__CleanPrintStudio instead (null: the purifier is missing). The popup's injected
+ * function runs with `window.__CleanPrintStudio` pointing at the tab's purifier, and its arguments and result are
+ * cloned like the browser serializes them.
  */
 async function openPopup({
   storage = {},
@@ -42,6 +43,7 @@ async function openPopup({
       if (studio === undefined) {
         if (!ctx.tabPage) {
           ctx.tabPage = createPage({ url: tab.url, body: tabBody, title: 'Field Notes' });
+          if (apiName) ctx.tabPage.window[apiName] = api;
           pages.push(ctx.tabPage);
         }
         for (const file of details.files) ctx.tabPage.load(file);
@@ -475,6 +477,23 @@ test('Clip Tab explains why nothing was clipped', async () => {
     assert.equal(odd.feedback()[0], 'Could not extract readable blocks from this tab.');
   }
   assert.equal(blank.api.data[QUEUE], undefined);
+});
+
+test('after unlocking in the popup, + Queue PDF in the reader queues the page through the background', async () => {
+  const p = await openPopup({ sdk: createSdk({ licenses: { [KEY]: VALID } }) });
+  runScript('background.js', createRealm({ chrome: p.api }, { withSelf: true }));
+  p.api.runtime.messageHandler = (msg) => deliverMessage(p.api, msg);
+
+  p.$('inpLicenseKey').value = KEY;
+  await p.click('btnVerifyKey');
+  await p.click('btnPurify');
+  const toolbar = p.tabPage.document.querySelector('.cp-toolbar');
+  [...toolbar.querySelectorAll('button')].find((b) => b.textContent === '+ Queue PDF').click();
+  await flush();
+
+  assert.equal(toolbar.querySelector('.cp-tb-feedback').textContent, 'Queued (1)');
+  assert.deepEqual(p.api.data[QUEUE].map((c) => c.title), ['Field Notes on Vector PDFs']);
+  assert.equal(callsTo(p.api, 'action.setBadgeText').at(-1)[0].text, '1');
 });
 
 test('Clip Tab still saves the clip when the badge cannot be synced', async () => {

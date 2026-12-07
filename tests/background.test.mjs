@@ -5,6 +5,8 @@ import { createExtensionApi, deliverMessage, callsTo, plain } from './helpers/ex
 
 const QUEUE = 'cleanprint_queue_v1';
 const LICENSE = 'cleanprint_license_v1';
+// The record popup.js, options.js and queue-studio.js save once Gumroad has verified a key (made-up key).
+const VERIFIED = { key: 'TEST-0000-SYNTHETIC', mode: 'gumroad', cachedAt: '2026-12-06T12:30:00.000Z' };
 const clip = (n) => ({ id: `clip_${n}`, title: `Clip ${n}`, blocks: [{ type: 'paragraph', text: `Body ${n}` }] });
 const clips = (count) => Array.from({ length: count }, (_, i) => clip(i + 1));
 
@@ -62,16 +64,17 @@ test('only changes to the local queue refresh the badge', async () => {
   assert.deepEqual(badgeTexts(api), ['2']);
 });
 
-test('a page clip is queued only when the stored licence is marked unlocked', async () => {
+test('a page clip is queued only with a verified licence record', async () => {
   const api = createExtensionApi({ storage: {} });
   const bg = startWorker(api);
 
-  assert.deepEqual(plain(await bg.appendClipToQueue(clip(1))), { ok: false, reason: 'pro_required' });
-  api.data[LICENSE] = { unlocked: false };
-  assert.deepEqual(plain(await bg.appendClipToQueue(clip(1))), { ok: false, reason: 'pro_required' });
-  assert.equal(callsTo(api, 'storage.set').length, 0);
+  for (const record of [undefined, { unlocked: false }, { unlocked: true }, { key: 'short', mode: 'gumroad' }, { key: 12345678901 }]) {
+    api.data[LICENSE] = record;
+    assert.deepEqual(plain(await bg.appendClipToQueue(clip(1))), { ok: false, reason: 'pro_required' }, JSON.stringify(record));
+  }
+  assert.equal(callsTo(api, 'storage.set').length, 0, 'no key: nothing is queued, and a bare "unlocked" flag is not proof');
 
-  api.data[LICENSE] = { unlocked: true };
+  api.data[LICENSE] = VERIFIED;
   assert.deepEqual(plain(await bg.appendClipToQueue(clip(1))), { ok: true, count: 1 });
   assert.deepEqual(api.data[QUEUE], [clip(1)]);
   await flush();
@@ -79,7 +82,7 @@ test('a page clip is queued only when the stored licence is marked unlocked', as
 });
 
 test('empty clips are refused before storage is touched', async () => {
-  const api = createExtensionApi({ storage: { [LICENSE]: { unlocked: true } } });
+  const api = createExtensionApi({ storage: { [LICENSE]: VERIFIED } });
   const bg = startWorker(api);
 
   for (const empty of [null, {}, { blocks: [] }]) {
@@ -89,7 +92,7 @@ test('empty clips are refused before storage is touched', async () => {
 });
 
 test('the queue keeps the 40 newest clips and replaces a corrupted queue', async () => {
-  const api = createExtensionApi({ storage: { [LICENSE]: { unlocked: true }, [QUEUE]: clips(40) } });
+  const api = createExtensionApi({ storage: { [LICENSE]: VERIFIED, [QUEUE]: clips(40) } });
   const bg = startWorker(api);
 
   assert.deepEqual(plain(await bg.appendClipToQueue(clip(41))), { ok: true, count: 40 });
@@ -101,7 +104,7 @@ test('the queue keeps the 40 newest clips and replaces a corrupted queue', async
 });
 
 test('messages: SYNC_BADGE and APPEND_CLIP_FROM_PAGE answer asynchronously', async () => {
-  const api = createExtensionApi({ storage: { [LICENSE]: { unlocked: true }, [QUEUE]: clips(4) } });
+  const api = createExtensionApi({ storage: { [LICENSE]: VERIFIED, [QUEUE]: clips(4) } });
   startWorker(api);
 
   assert.deepEqual(api.runtime.onMessage.dispatch({ type: 'SYNC_BADGE' }, {}, () => {}), [true], 'keeps the channel open');
@@ -150,7 +153,7 @@ test("Firefox's promise-based browser.* namespace is preferred over chrome.*", a
 
 test('storage read failures count as an empty queue and no licence', async () => {
   for (const style of ['throw', 'reject', 'callback-empty', 'promise-empty']) {
-    const api = createExtensionApi({ storage: { [LICENSE]: { unlocked: true }, [QUEUE]: clips(2) } });
+    const api = createExtensionApi({ storage: { [LICENSE]: VERIFIED, [QUEUE]: clips(2) } });
     const bg = startWorker(api);
     api.storage.local.style = style;
 
@@ -162,7 +165,7 @@ test('storage read failures count as an empty queue and no licence', async () =>
 
 test('a failing storage write still answers the page instead of leaving it waiting', async () => {
   for (const style of ['throw', 'reject', 'promise']) {
-    const api = createExtensionApi({ storage: { [LICENSE]: { unlocked: true } } });
+    const api = createExtensionApi({ storage: { [LICENSE]: VERIFIED } });
     const bg = startWorker(api);
     api.storage.local.writeStyle = style;
 

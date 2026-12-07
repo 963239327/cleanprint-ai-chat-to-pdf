@@ -68,8 +68,10 @@
       return Promise.resolve({ ok: false, reason: 'empty_clip' });
     }
     return storageGet([QUEUE_KEY, LICENSE_KEY]).then(function (data) {
+      // Pro = a saved licence key: the popup, options page and queue studio save { key, mode, cachedAt } only after
+      // Gumroad verified the key (the popup and options page delete it once Gumroad rejects it).
       var lic = data[LICENSE_KEY];
-      if (!lic || !lic.unlocked) {
+      if (!lic || typeof lic.key !== 'string' || lic.key.trim().length < 8) {
         return { ok: false, reason: 'pro_required' };
       }
       var list = Array.isArray(data[QUEUE_KEY]) ? data[QUEUE_KEY] : [];
