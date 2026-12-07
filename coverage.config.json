@@ -1,0 +1,22 @@
+{
+  "tests": [
+    "tests/**/*.test.mjs"
+  ],
+  "include": [
+    "src/**/*.js"
+  ],
+  "exclude": [
+    {
+      "glob": "src/vendor/**",
+      "why": "third-party code: the shared CraftLeaf monetization SDK and its config, copied verbatim into src/vendor by the PassiveIncomeStudio packager; the tests stub window.CraftLeafSDK instead"
+    }
+  ],
+  "nodeArgs": [
+    "--experimental-test-isolation=none"
+  ],
+  "floor": {
+    "lines": 12.1,
+    "branches": 12.5,
+    "functions": 12.8
+  }
+}

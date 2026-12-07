@@ -1,0 +1,241 @@
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { createPage, pageBody, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
+import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
+import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
+
+const SETTINGS = 'cleanprint_settings_v1';
+const LICENSE = 'cleanprint_license_v1';
+const KEY = 'ABCDEF12-3456-7890-ABCD-EF1234567890';
+
+const pages = [];
+afterEach(() => closePages(pages));
+
+/** Opens options.html with options.js, a fake extension API (as `chrome` or `browser`) and a fake licence SDK. */
+async function openOptions({ storage = {}, sdk = createSdk(), apiName = 'chrome', style = 'callback', beforeLoad } = {}) {
+  const page = createPage({ url: 'chrome-extension://cleanprint-test/options.html', body: pageBody('options.html') });
+  pages.push(page);
+  const api = createExtensionApi({ storage, style });
+  if (apiName) page.window[apiName] = api;
+  if (sdk) page.window.CraftLeafSDK = sdk;
+  beforeLoad?.(page);
+  page.load('options.js');
+  await flush();
+  const $ = (id) => page.document.getElementById(id);
+  const click = async (id) => {
+    $(id).click();
+    await flush();
+  };
+  return { page, api, sdk, $, click };
+}
+
+const licenseUi = ($) => ({
+  badge: $('optTierBadge').textContent,
+  pro: $('optTierBadge').classList.contains('pro'),
+  resetVisible: !$('optBtnDeactivate').classList.contains('hidden'),
+});
+
+test('saved preferences are shown, and the free edition when nothing is unlocked', async () => {
+  const { $, sdk } = await openOptions({ storage: { [SETTINGS]: { lowInk: false, hideImages: true, fontSize: 14.5 } } });
+
+  assert.equal($('optLowInk').checked, false);
+  assert.equal($('optHideImages').checked, true);
+  assert.equal($('optFontSize').value, '14.5');
+  assert.deepEqual(licenseUi($), { badge: 'FREE EDITION', pro: false, resetVisible: false });
+  assert.deepEqual(sdk.calls, [['isUnlocked', 'cleanPrintPro', 'CLEANPRO']]);
+});
+
+test('without saved preferences the defaults are shown', async () => {
+  for (const storage of [{}, { [SETTINGS]: { lowInk: true } }]) {
+    const { $ } = await openOptions({ storage });
+    assert.equal($('optLowInk').checked, true);
+    assert.equal($('optHideImages').checked, false);
+    assert.equal($('optFontSize').value, '12');
+  }
+});
+
+test('a licence already verified in this session shows Pro without asking Gumroad again', async () => {
+  const { $, sdk } = await openOptions({ sdk: createSdk({ unlocked: true }), storage: { [LICENSE]: { key: KEY } } });
+
+  assert.deepEqual(licenseUi($), { badge: 'PRO LIFETIME UNLOCKED', pro: true, resetVisible: true });
+  assert.equal($('optLicenseInput').value, '••••••••-GUMROAD-VERIFIED');
+  assert.equal($('optLicenseStatus').className, 'status-msg ok');
+  assert.match($('optLicenseStatus').textContent, /Active Gumroad Pro License verified/);
+  assert.equal(sdk.calls.filter((c) => c[0] === 'verifyLicense').length, 0);
+});
+
+test('a saved key is re-verified on open: valid keys unlock Pro', async () => {
+  const sdk = createSdk({ licenses: { [KEY]: VALID } });
+  const { $, api } = await openOptions({ sdk, storage: { [LICENSE]: { key: `  ${KEY}  ` } } });
+
+  assert.deepEqual(sdk.calls.at(-1), ['verifyLicense', 'cleanPrintPro', KEY]);
+  assert.deepEqual(licenseUi($), { badge: 'PRO LIFETIME UNLOCKED', pro: true, resetVisible: true });
+  assert.deepEqual(api.data[LICENSE], { key: `  ${KEY}  ` }, 'the saved key is kept');
+});
+
+test('a saved key that Gumroad rejects is forgotten, but not when Gumroad is unreachable', async () => {
+  const rejected = await openOptions({ sdk: createSdk({ licenses: { [KEY]: REFUNDED } }), storage: { [LICENSE]: { key: KEY } } });
+  assert.equal(rejected.api.data[LICENSE], null);
+  assert.deepEqual(licenseUi(rejected.$), { badge: 'FREE EDITION', pro: false, resetVisible: false });
+
+  for (const answer of [OFFLINE, undefined]) {
+    const kept = await openOptions({ sdk: createSdk({ licenses: { [KEY]: answer } }), storage: { [LICENSE]: { key: KEY } } });
+    assert.deepEqual(kept.api.data[LICENSE], { key: KEY });
+    assert.deepEqual(licenseUi(kept.$), { badge: 'FREE EDITION', pro: false, resetVisible: false });
+  }
+});
+
+test('saved keys that are too short, not text, or unverifiable without the SDK are not checked', async () => {
+  for (const [storage, sdk] of [
+    [{ [LICENSE]: { key: ' short ' } }, createSdk()],
+    [{ [LICENSE]: { key: 12345678901 } }, createSdk()],
+    [{ [LICENSE]: { key: KEY } }, null],
+  ]) {
+    const { $ } = await openOptions({ storage, sdk });
+    assert.deepEqual(licenseUi($), { badge: 'FREE EDITION', pro: false, resetVisible: false });
+    assert.equal(sdk?.calls.some((c) => c[0] === 'verifyLicense') ?? false, false);
+  }
+});
+
+test('Verify & Activate stores a valid key with its verification time', async () => {
+  const { $, click, api } = await openOptions({ sdk: createSdk({ licenses: { [KEY]: VALID } }) });
+  $('optLicenseInput').value = ` ${KEY} `;
+  await click('optBtnVerify');
+
+  assert.deepEqual(api.data[LICENSE], { key: KEY, mode: 'gumroad', cachedAt: '2026-12-06T12:30:00.000Z' });
+  assert.deepEqual(licenseUi($), { badge: 'PRO LIFETIME UNLOCKED', pro: true, resetVisible: true });
+  assert.equal($('optLicenseInput').value, KEY);
+});
+
+test('Verify & Activate explains empty, offline and rejected keys', async () => {
+  const sdk = createSdk({ licenses: { 'OFFLINE-KEY-0001': OFFLINE, 'NO-ANSWER-0001': undefined } });
+  const { $, click, api } = await openOptions({ sdk });
+  const status = () => [$('optLicenseStatus').textContent, $('optLicenseStatus').className];
+
+  for (const empty of ['', '   ']) {
+    $('optLicenseInput').value = empty;
+    await click('optBtnVerify');
+    assert.deepEqual(status(), ['Please paste the Gumroad License Key from your receipt.', 'status-msg err']);
+  }
+
+  $('optLicenseInput').value = 'OFFLINE-KEY-0001';
+  await click('optBtnVerify');
+  assert.deepEqual(status(), ['Network unreachable — please connect to verify your Gumroad License Key.', 'status-msg err']);
+
+  for (const key of ['WRONG-KEY-0001', 'NO-ANSWER-0001']) {
+    $('optLicenseInput').value = key;
+    await click('optBtnVerify');
+    assert.deepEqual(status(), ['Invalid or refunded Gumroad License Key. Expected XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX.', 'status-msg err']);
+  }
+  assert.equal(callsTo(api, 'storage.set').length, 0);
+});
+
+test('Verify & Activate needs the licence SDK', async () => {
+  const { $, click } = await openOptions({ sdk: null });
+  $('optLicenseInput').value = KEY;
+  await click('optBtnVerify');
+  assert.equal($('optLicenseStatus').textContent, 'Please paste the Gumroad License Key from your receipt.');
+});
+
+test('Reset Key forgets the licence here and in the SDK cache', async () => {
+  const { $, click, api, page } = await openOptions({ sdk: createSdk({ unlocked: true }) });
+  const ls = page.window.localStorage;
+  ls.setItem('craftleaf_license_cleanPrintPro', 'cached');
+  ls.setItem('craftleaf_license_allAccessPass', 'cached');
+  ls.setItem('craftleaf_license_pasteShieldPro', 'other product');
+
+  await click('optBtnDeactivate');
+
+  assert.deepEqual(api.data[LICENSE], { unlocked: false });
+  assert.equal(ls.getItem('craftleaf_license_cleanPrintPro'), null);
+  assert.equal(ls.getItem('craftleaf_license_allAccessPass'), null);
+  assert.equal(ls.getItem('craftleaf_license_pasteShieldPro'), 'other product');
+  assert.equal($('optLicenseInput').value, '');
+  assert.equal($('optLicenseStatus').textContent, 'License cleared on this browser profile.');
+  assert.equal($('optLicenseStatus').className, 'status-msg');
+  assert.deepEqual(licenseUi($), { badge: 'FREE EDITION', pro: false, resetVisible: false });
+});
+
+test('Reset Key still works when the page may not use localStorage', async () => {
+  const { $, click, api } = await openOptions({
+    sdk: createSdk({ unlocked: true }),
+    beforeLoad: (page) =>
+      Object.defineProperty(page.window, 'localStorage', {
+        get() {
+          throw new Error('SecurityError: access denied');
+        },
+      }),
+  });
+  await click('optBtnDeactivate');
+  assert.deepEqual(api.data[LICENSE], { unlocked: false });
+  assert.deepEqual(licenseUi($), { badge: 'FREE EDITION', pro: false, resetVisible: false });
+});
+
+test('Save Preferences keeps other settings, clamps the font size and confirms briefly', async () => {
+  const { $, click, api, page } = await openOptions({ storage: { [SETTINGS]: { theme: 'academic-serif', fontSize: 12 } } });
+  $('optLowInk').checked = false;
+  $('optHideImages').checked = true;
+
+  for (const [typed, saved] of [['13.5', 13.5], ['8', 10], ['30', 16], ['', 12], ['abc', 12]]) {
+    $('optFontSize').value = typed;
+    await click('optBtnSavePrefs');
+    assert.deepEqual(api.data[SETTINGS], { theme: 'academic-serif', fontSize: saved, lowInk: false, hideImages: true }, typed);
+  }
+  assert.equal($('optSaveToast').textContent, '✓ Saved!');
+  assert.deepEqual(page.runTimers(), [2200, 2200, 2200, 2200, 2200]);
+  assert.equal($('optSaveToast').textContent, '');
+});
+
+test('Save Preferences works before any settings exist', async () => {
+  const { $, click, api } = await openOptions();
+  $('optFontSize').value = '11';
+  await click('optBtnSavePrefs');
+  assert.deepEqual(api.data[SETTINGS], { lowInk: true, hideImages: false, fontSize: 11 });
+});
+
+test("Firefox's promise-based browser.* storage works the same", async () => {
+  const sdk = createSdk({ licenses: { [KEY]: REFUNDED } });
+  const { $, click, api } = await openOptions({ apiName: 'browser', style: 'promise', sdk, storage: { [SETTINGS]: { fontSize: 15 }, [LICENSE]: { key: KEY } } });
+  assert.equal($('optFontSize').value, '15');
+  assert.equal(api.data[LICENSE], null, 'rejected key cleared through the promise API');
+
+  await click('optBtnSavePrefs');
+  assert.equal(api.data[SETTINGS].fontSize, 15);
+});
+
+test('storage failures fall back to defaults and never block the page', async () => {
+  for (const style of ['throw', 'reject', 'callback-empty', 'promise-empty']) {
+    const { $, click, api } = await openOptions({ style, sdk: createSdk({ unlocked: true }), storage: { [SETTINGS]: { fontSize: 15 } } });
+    assert.equal($('optFontSize').value, '12', style);
+
+    api.storage.local.style = style === 'promise-empty' ? 'promise' : style;
+    await click('optBtnDeactivate');
+    assert.equal($('optLicenseStatus').textContent, 'License cleared on this browser profile.', style);
+  }
+});
+
+test('outside the extension (no storage API) the page still works with defaults', async () => {
+  const { $, click } = await openOptions({ apiName: null, sdk: createSdk({ unlocked: true }) });
+  assert.equal($('optFontSize').value, '12');
+  await click('optBtnDeactivate');
+  assert.deepEqual(licenseUi($), { badge: 'FREE EDITION', pro: false, resetVisible: false });
+});
+
+test('while the page is still loading, setup waits for DOMContentLoaded', async () => {
+  const { $, page } = await openOptions({
+    storage: { [SETTINGS]: { fontSize: 13 } },
+    beforeLoad: (p) => Object.defineProperty(p.document, 'readyState', { value: 'loading', configurable: true }),
+  });
+  assert.equal($('optFontSize').value, '12', 'nothing read yet');
+
+  page.document.dispatchEvent(new page.window.Event('DOMContentLoaded'));
+  await flush();
+  assert.equal($('optFontSize').value, '13');
+});
+
+test('evaluated without a page (no window or document) the script does nothing', () => {
+  const api = createExtensionApi();
+  const realm = createRealm({ chrome: api });
+  runScript('options.js', realm);
+  assert.deepEqual(plain(api.calls), []);
+});
