@@ -166,6 +166,34 @@ test('tables, quotes, lists, headings, rules and images are extracted', () => {
   ]);
 });
 
+test('images inside <figure> and <picture> are kept; a figcaption becomes the caption', () => {
+  const blocks = blocksOf(`<article>
+    <p>${'Some article text that is long enough to be picked as the main content. '.repeat(3)}</p>
+    <figure><img src="chart.png" width="640" height="480" alt="Quarterly chart"><figcaption>Figure 1:  quarterly chart</figcaption></figure>
+    <picture><source srcset="photo.webp"><img src="photo.jpg" width="640" height="480" alt="Team photo"></picture>
+    <figure><a href="/full.png"><img src="linked.png"></a><figcaption> </figcaption></figure>
+    <img src="direct.png" width="640" height="480" alt="Direct image">
+  </article>`);
+  assert.deepEqual(blocks.slice(1), [
+    { type: 'image', src: 'https://blog.example/chart.png', alt: 'Figure 1: quarterly chart' },
+    { type: 'image', src: 'https://blog.example/photo.jpg', alt: 'Team photo' },
+    { type: 'image', src: 'https://blog.example/linked.png', alt: '' },
+    { type: 'image', src: 'https://blog.example/direct.png', alt: 'Direct image' },
+  ]);
+});
+
+test('figures without a usable image are read as before', () => {
+  const blocks = blocksOf(`<article>
+    <p>${'Some article text that is long enough to be picked as the main content. '.repeat(3)}</p>
+    <figure><img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><figcaption>A caption long enough to stay as its own paragraph</figcaption></figure>
+    <figure><blockquote>Quoted words</blockquote><figcaption>Someone</figcaption></figure>
+  </article>`);
+  assert.deepEqual(blocks.slice(1), [
+    P('A caption long enough to stay as its own paragraph'),
+    { type: 'quote', text: 'Quoted words', runs: [{ kind: 'text', text: 'Quoted words' }] },
+  ]);
+});
+
 test('page furniture and hidden content are skipped; wrappers are walked into', () => {
   const blocks = blocksOf(`<article>
     <script>var tracking = true;</script><style>p{}</style><noscript>enable js</noscript><iframe></iframe>

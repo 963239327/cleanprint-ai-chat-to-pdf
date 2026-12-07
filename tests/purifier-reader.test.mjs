@@ -92,6 +92,16 @@ test('every extracted block type is rendered for print', () => {
   assert.equal(flow.lastElementChild.outerHTML, '<p class="cp-para">Please enable JavaScript to view the comments.</p>', 'text with no readable inline nodes is kept as plain text');
 });
 
+test('an image inside a <figure> is printed with the figure caption', () => {
+  const tab = openTab({ body: `<article><p>${'Body text long enough to be read as the main content. '.repeat(4)}</p>
+    <figure><img src="chart.png" alt="Chart"><figcaption>Figure 1: sales by quarter</figcaption></figure></article>` });
+  tab.studio.activate({}, false);
+  assert.deepEqual([...tab.overlay().querySelectorAll('.cp-figure')].map((f) => f.outerHTML), [
+    '<figure class="cp-figure cp-avoid-break"><img class="cp-image" src="https://blog.example/chart.png" alt="Figure 1: sales by quarter">' +
+      '<figcaption class="cp-figcaption">Figure 1: sales by quarter</figcaption></figure>',
+  ]);
+});
+
 test('AI chats are printed as numbered prompt and response cards', () => {
   const tab = openTab({ url: 'https://chatgpt.com/c/42', body: CHATGPT, title: 'SQLite WAL' });
   const status = plain(tab.studio.activate({}, true));

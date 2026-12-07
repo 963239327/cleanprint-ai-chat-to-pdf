@@ -342,11 +342,26 @@
           walk(ch);
         });
       } else {
+        if ((tag === 'figure' || tag === 'picture') && walkFigureImages(node)) return;
         var leafText = (node.textContent || '').replace(/\s+/g, ' ').trim();
         if (leafText.length >= 28) {
           blocks.push({ type: 'paragraph', text: leafText, runs: extractInlineRuns(node) });
         }
       }
+    }
+
+    // <figure> and <picture> wrap their <img>: keep the images, captioned by the <figcaption> when there is one.
+    function walkFigureImages(figure) {
+      var start = blocks.length;
+      Array.prototype.forEach.call(figure.querySelectorAll('img'), function (img) {
+        walk(img);
+      });
+      var caption = figure.querySelector('figcaption');
+      var captionText = caption ? caption.textContent.replace(/\s+/g, ' ').trim() : '';
+      if (captionText && blocks.length > start) {
+        blocks[blocks.length - 1].alt = captionText;
+      }
+      return blocks.length > start;
     }
 
     Array.prototype.forEach.call(container.children, function (child) {
