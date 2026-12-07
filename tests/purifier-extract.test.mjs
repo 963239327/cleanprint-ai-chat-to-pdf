@@ -1,0 +1,430 @@
+// purifier.js, part 1: what it reads from a page — platform detection, settings, article and AI-chat extraction,
+// selections and Markdown. The reader overlay and toolbar are in purifier-reader.test.mjs.
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { createPage, FIXED_NOW, closePages } from './helpers/dom.mjs';
+import { plain } from './helpers/extension-api.mjs';
+import { ARTICLE, CHATGPT } from './helpers/fixtures.mjs';
+
+const pages = [];
+afterEach(() => closePages(pages));
+
+/** A browser tab showing `body` at `url`, with purifier.js injected the way the popup injects it. */
+function openTab({ url = 'https://blog.example/post', body = '', title } = {}) {
+  const page = createPage({ url, body, title });
+  pages.push(page);
+  page.load('purifier.js');
+  return Object.assign(page, { studio: page.window.__CleanPrintStudio });
+}
+
+/** What a Pro clip of the tab contains (the parsed page). */
+const clipOf = (tab) => plain(tab.studio.extractClip(true));
+const blocksOf = (body, opts = {}) => clipOf(openTab({ body, ...opts })).clip.blocks;
+const P = (text, runs = [{ kind: 'text', text }]) => ({ type: 'paragraph', text, runs });
+
+test('detectPlatform recognises AI chats by host name or page structure', () => {
+  const tab = openTab();
+  const { detectPlatform } = tab.studio;
+  const doc = (html) => new tab.window.DOMParser().parseFromString(`<body>${html}</body>`, 'text/html');
+  const at = (hostname, pathname = '/') => ({ hostname, pathname });
+  const cases = [
+    [at('chatgpt.com'), null, 'ai-chat', 'ChatGPT'],
+    [at('chat.openai.com'), null, 'ai-chat', 'ChatGPT'],
+    [at('intranet.example'), doc('<div data-message-author-role="user">hi</div>'), 'ai-chat', 'ChatGPT'],
+    [at('claude.ai'), null, 'ai-chat', 'Claude'],
+    [at('intranet.example'), doc('<div data-testid="user-message">hi</div>'), 'ai-chat', 'Claude'],
+    [at('intranet.example'), doc('<div class="font-claude-message">hi</div>'), 'ai-chat', 'Claude'],
+    [at('copilot.microsoft.com'), null, 'ai-chat', 'Copilot'],
+    [at('github.com', '/copilot/c/123'), null, 'ai-chat', 'Copilot'],
+    [at('intranet.example'), doc('<div data-content="ai-message">hi</div>'), 'ai-chat', 'Copilot'],
+    [at('intranet.example'), doc('<div class="copilot-chat-message">hi</div>'), 'ai-chat', 'Copilot'],
+    [at('chat.deepseek.com'), null, 'ai-chat', 'DeepSeek'],
+    [at('gemini.google.com'), null, 'ai-chat', 'Gemini'],
+    [at('intranet.example'), doc('<user-query>hi</user-query>'), 'ai-chat', 'Gemini'],
+    [at('www.perplexity.ai'), null, 'ai-chat', 'Perplexity'],
+    [at('GitHub.com', '/owner/repo'), null, 'article', 'GitHub Docs / Repo'],
+    [at('blog.example'), doc('<div class="markdown-body">doc</div>'), 'article', 'Web Article'],
+    [at('blog.example'), doc('<p>plain</p>'), 'article', 'Web Page'],
+    [null, null, 'article', 'Web Page'],
+    [{}, doc('<p>plain</p>'), 'article', 'Web Page'],
+  ];
+  for (const [loc, document, pageType, platform] of cases) {
+    assert.deepEqual(plain(detectPlatform(loc, document)), { pageType, platform }, JSON.stringify(loc));
+  }
+});
+
+test('normalizeSettings clamps the font size and keeps Pro options for Pro users only', () => {
+  const { normalizeSettings } = openTab().studio;
+  const free = (raw) => plain(normalizeSettings(raw, false));
+
+  assert.deepEqual(free(undefined), { lowInk: true, hideImages: false, fontSize: 12, theme: 'standard', removeHeaderFooter: false });
+  assert.deepEqual(free({ lowInk: 0, hideImages: 'yes', fontSize: '13.3' }), { lowInk: false, hideImages: true, fontSize: 13.5, theme: 'standard', removeHeaderFooter: false });
+  assert.equal(free({ fontSize: 'big' }).fontSize, 10);
+  assert.equal(free({ fontSize: 4 }).fontSize, 10);
+  assert.equal(free({ fontSize: 40 }).fontSize, 17);
+  assert.deepEqual(free({ theme: 'booklet-2up', removeHeaderFooter: true }), { lowInk: true, hideImages: false, fontSize: 12, theme: 'standard', removeHeaderFooter: false });
+  assert.equal(free({ theme: 'my-custom' }).theme, 'my-custom', 'only the four Pro themes are locked');
+
+  const pro = plain(normalizeSettings({ theme: 'booklet-2up', removeHeaderFooter: 1 }, true));
+  assert.equal(pro.theme, 'booklet-2up');
+  assert.equal(pro.removeHeaderFooter, true);
+});
+
+test('an article page is reduced to its readable content', () => {
+  const { ok, fromSelection, clip } = clipOf(openTab({ body: ARTICLE }));
+  assert.equal(ok, true);
+  assert.equal(fromSelection, false);
+  assert.equal(clip.id, `clip_${FIXED_NOW}_4fzzz`);
+  assert.equal(clip.clippedAt, '2026-12-06T12:30:00.000Z');
+  assert.deepEqual(
+    { title: clip.title, url: clip.url, domain: clip.domain, pageType: clip.pageType, platform: clip.platform, estPages: clip.estPages },
+    { title: 'Field Notes on Vector PDFs', url: 'https://blog.example/post', domain: 'blog.example', pageType: 'article', platform: 'Web Article', estPages: 1 },
+  );
+  assert.deepEqual(clip.blocks.map((b) => b.type), ['paragraph', 'paragraph', 'paragraph'], 'nav, banner, sidebar and the repeated H1 are dropped');
+  assert.equal(clip.wordCount, clip.blocks.reduce((n, b) => n + b.text.split(' ').length, 0));
+});
+
+test('inline formatting and links survive inside paragraphs', () => {
+  const [para] = blocksOf(`<article><p>Use <code>npm ci</code>, <strong>never</strong> <b>skip</b> <em>tests</em> <i>ever</i>;
+    see <a href="/docs">the docs</a>, <a href="javascript:alert(1)">this</a>, <a>anchor</a>, <a href="http://exa mple.com/">bad link</a>.<br>Next
+    <span>nested <em>words</em></span><span> </span><!-- note --><svg><text>icon</text></svg>
+    ${'filler '.repeat(30)}</p></article>`);
+  const runs = para.runs.filter((r) => r.kind !== 'text' || r.text.trim());
+  assert.deepEqual(runs, [
+    { kind: 'text', text: 'Use ' },
+    { kind: 'code', text: 'npm ci' },
+    { kind: 'text', text: ', ' },
+    { kind: 'strong', text: 'never' },
+    { kind: 'strong', text: 'skip' },
+    { kind: 'em', text: 'tests' },
+    { kind: 'em', text: 'ever' },
+    { kind: 'text', text: ';\n    see ' },
+    { kind: 'link', text: 'the docs', href: 'https://blog.example/docs' },
+    { kind: 'text', text: ', ' },
+    { kind: 'text', text: 'this' },
+    { kind: 'text', text: ', ' },
+    { kind: 'text', text: 'anchor' },
+    { kind: 'text', text: ', ' },
+    { kind: 'link', text: 'bad link', href: 'http://exa mple.com/' },
+    { kind: 'text', text: '.' },
+    { kind: 'br' },
+    { kind: 'text', text: 'Next\n    ' },
+    { kind: 'text', text: 'nested ' },
+    { kind: 'em', text: 'words' },
+    { kind: 'text', text: `\n    ${'filler '.repeat(30)}` },
+  ]);
+});
+
+test('code blocks keep their text and detect the language', () => {
+  const blocks = blocksOf(`<article>
+    <pre><code class="language-Python">print("hi")\n</code></pre>
+    <pre class="lang-rust"><code>fn main() {}</code></pre>
+    <div>c++ (gcc)</div><pre><code>int main() {}</code></pre>
+    <div>Copy code</div><pre><code>echo copy</code></pre>
+    <div>a caption that is far too long to be a language</div><pre><code>echo long</code></pre>
+    <div></div><pre>plain pre text</pre>
+    <pre><code>   </code></pre><pre><code></code></pre>
+  </article>`);
+  assert.deepEqual(blocks, [
+    { type: 'code', lang: 'python', text: 'print("hi")' },
+    { type: 'code', lang: 'rust', text: 'fn main() {}' },
+    { type: 'code', lang: 'c++', text: 'int main() {}' },
+    { type: 'code', lang: 'code', text: 'echo copy' },
+    P('a caption that is far too long to be a language'),
+    { type: 'code', lang: 'code', text: 'echo long' },
+    { type: 'code', lang: 'code', text: 'plain pre text' },
+  ], 'short label divs are not paragraphs; empty <pre> blocks are dropped');
+});
+
+test('tables, quotes, lists, headings, rules and images are extracted', () => {
+  const blocks = blocksOf(`<article>
+    <h2>Results   overview</h2><h3> </h3><h5>Deep detail</h5>
+    <table><tr><th>Mode</th><th>Readers</th></tr><tr><td>WAL</td><td>Non   blocking</td></tr><tr><td> </td><td></td></tr></table>
+    <table><tr><td></td></tr></table>
+    <blockquote>Quoted <em>words</em></blockquote><blockquote> </blockquote><blockquote></blockquote><p></p>
+    <ul><li>First <strong>point</strong></li><li> </li><div>not an item</div></ul>
+    <ol><li>Step one</li></ol><ul><li></li></ul>
+    <hr>
+    <img src="chart.png" width="640" height="480" alt=" Sales chart ">
+    <img src="nosize.png">
+    <img src="icon.png" width="16" height="16"><img src="strip.png" width="300" height="20">
+    <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><img alt="no source">
+    <p>A photo inside a paragraph: <img src="inline.jpg" width="200" height="100" alt=""></p>
+  </article>`);
+  assert.deepEqual(blocks, [
+    { type: 'heading', level: 2, text: 'Results overview' },
+    { type: 'heading', level: 5, text: 'Deep detail' },
+    { type: 'table', rows: [{ header: true, cells: ['Mode', 'Readers'] }, { header: false, cells: ['WAL', 'Non blocking'] }] },
+    { type: 'quote', text: 'Quoted words', runs: [{ kind: 'text', text: 'Quoted ' }, { kind: 'em', text: 'words' }] },
+    { type: 'list', ordered: false, items: [{ text: 'First point', runs: [{ kind: 'text', text: 'First ' }, { kind: 'strong', text: 'point' }] }] },
+    { type: 'list', ordered: true, items: [{ text: 'Step one', runs: [{ kind: 'text', text: 'Step one' }] }] },
+    { type: 'hr' },
+    { type: 'image', src: 'https://blog.example/chart.png', alt: 'Sales chart' },
+    { type: 'image', src: 'https://blog.example/nosize.png', alt: '' },
+    P('A photo inside a paragraph:', [{ kind: 'text', text: 'A photo inside a paragraph: ' }]),
+    { type: 'image', src: 'https://blog.example/inline.jpg', alt: '' },
+  ]);
+});
+
+test('page furniture and hidden content are skipped; wrappers are walked into', () => {
+  const blocks = blocksOf(`<article>
+    <script>var tracking = true;</script><style>p{}</style><noscript>enable js</noscript><iframe></iframe>
+    <svg><text>logo</text></svg><canvas></canvas><form><p>Sign up for our newsletter today please</p></form>
+    <div hidden><p>Hidden paragraph text that is long enough</p></div>
+    <div aria-hidden="true"><p>Screen-reader hidden paragraph text here</p></div>
+    <div class="share-bar"><p>Share this post on every network now</p></div>
+    <div id="breadcrumb"><p>Home › Blog › Posts › This post title</p></div>
+    <div class="post"><section><p>Nested content survives the walk.</p></section></div>
+    <div>A leaf block of text that is long enough to keep.</div>
+    <div>too short</div>
+    <div><span>Inline only, ${'long enough '.repeat(3)}</span></div>
+  </article>`);
+  assert.deepEqual(blocks.map((b) => b.text), [
+    'Nested content survives the walk.',
+    'A leaf block of text that is long enough to keep.',
+    `Inline only, ${'long enough '.repeat(3).trim()}`,
+  ]);
+});
+
+test('a container without block structure falls back to its text, split at blank lines', () => {
+  const tab = openTab({ body: '<div class="note"><span>Short note.</span>\n\n \n\n<span>Second.</span></div>' });
+  const { clip } = clipOf(tab);
+  assert.deepEqual(clip.blocks, [P('Short note.'), P('Second.')]);
+});
+
+test('the main content is found by priority selectors, then by text density', () => {
+  const long = (word) => `<p>${`${word} `.repeat(40)}</p><p>${`${word} `.repeat(40)}</p>`;
+  const firstText = (body) => blocksOf(body)[0].text.split(' ')[0];
+
+  assert.equal(firstText(`<main></main><div class="post-content">${long('priority')}</div>`), 'priority');
+  assert.equal(firstText(`<main><p>Too short to count.</p></main><div class="post-content">${long('fallback')}</div>`), 'fallback');
+  assert.equal(firstText(`
+    <div class="sidebar">${long('noise')}${long('noise')}</div>
+    <div><p>One paragraph only ${'x '.repeat(150)}</p></div>
+    <div><p>tiny</p><p>tiny</p></div><div><p></p><p></p></div>
+    <div><p><a href="#a">${'link '.repeat(60)}</a></p><p>x</p></div>
+    <section>${long('dense')}<a href="#top"></a></section>
+    <div>${long('weaker').slice(0, 300)}<p>w</p></div>`), 'dense');
+});
+
+test('without any usable container the whole body is read', () => {
+  const blocks = blocksOf('<span>Just a short line of loose page text here.</span>');
+  assert.deepEqual(blocks, [P('Just a short line of loose page text here.')]);
+});
+
+test('ChatGPT turns become numbered prompts and responses', () => {
+  const tab = openTab({ url: 'https://chatgpt.com/c/42', body: CHATGPT, title: 'SQLite WAL' });
+  const { clip } = clipOf(tab);
+  assert.equal(clip.platform, 'ChatGPT');
+  assert.equal(clip.pageType, 'ai-chat');
+  assert.equal(clip.title, 'SQLite WAL');
+  assert.deepEqual(clip.blocks.map((b) => [b.type, b.turnIndex, b.role, b.speaker, b.blocks.map((x) => x.type)]), [
+    ['qa-turn', 1, 'user', 'You', ['paragraph']],
+    ['qa-turn', 2, 'assistant', 'ChatGPT', ['paragraph', 'code', 'paragraph']],
+  ]);
+  assert.deepEqual(clip.blocks[1].blocks[1], { type: 'code', lang: 'sql', text: 'PRAGMA journal_mode = WAL;' });
+});
+
+test('chat turns are found with the Claude, Copilot, DeepSeek and Perplexity markup too', () => {
+  const turns = (url, body) => clipOf(openTab({ url, body })).clip.blocks.map((b) => `${b.role}:${b.speaker}:${b.blocks[0].text}`);
+
+  assert.deepEqual(turns('https://claude.ai/chat/1', `
+    <div data-testid="user-message">Summarise this paper</div>
+    <div class="font-claude-message"><p>It argues that WAL mode wins.</p></div>`), ['user:You:Summarise this paper', 'assistant:Claude:It argues that WAL mode wins.']);
+
+  assert.deepEqual(turns('https://copilot.microsoft.com/chats/1', `
+    <div data-content="user-message">What is MV3?</div>
+    <div data-content="ai-message">Manifest V3 is the current extension platform.</div>
+    <div data-content="ai-message"><svg></svg></div>`), ['user:You:What is MV3?', 'assistant:Copilot:Manifest V3 is the current extension platform.']);
+
+  assert.deepEqual(turns('https://chat.deepseek.com/a/1', `
+    <div class="ds-chat-message ds-chat-message--user">Translate hello</div>
+    <div class="ds-markdown">你好</div>`), ['user:You:Translate hello', 'assistant:DeepSeek:你好']);
+
+  assert.deepEqual(turns('https://www.perplexity.ai/search/1', `
+    <div data-testid="search-query">best vector PDF tools</div>
+    <div data-testid="answer-text" class="prose">CleanPrint is one option.</div>`), ['user:You:best vector PDF tools', 'assistant:Perplexity:CleanPrint is one option.']);
+});
+
+test('older ChatGPT markup (no user/assistant roles with text) is read as alternating conversation-turn articles', () => {
+  const { clip } = clipOf(openTab({ url: 'https://chatgpt.com/c/7', body: `
+    <div data-message-author-role="system">system prompt</div>
+    <div data-message-author-role=""></div>
+    <div data-message-author-role="assistant"></div>
+    <article data-testid="conversation-turn-1"><p>Question about printing.</p></article>
+    <article data-testid="conversation-turn-2"><p>Answer about printing.</p></article>
+    <article data-testid="conversation-turn-3"><svg></svg></article>` }));
+  assert.deepEqual(clip.blocks.map((b) => [b.role, b.speaker, b.blocks[0].text]), [
+    ['user', 'You', 'Question about printing.'],
+    ['assistant', 'ChatGPT', 'Answer about printing.'],
+  ]);
+});
+
+test('an AI-chat page without recognisable turns is read like an article', () => {
+  for (const body of [
+    `<article data-testid="conversation-turn-1">${'<p>Only one turn here, read as article text.</p>'.repeat(5)}</article>`,
+    `<div data-testid="user-message"></div><article>${'<p>Plain article text on a chat host.</p>'.repeat(6)}</article>`,
+  ]) {
+    const { clip } = clipOf(openTab({ url: 'https://chatgpt.com/share/1', body }));
+    assert.equal(clip.pageType, 'ai-chat');
+    assert.equal(clip.blocks[0].type, 'paragraph');
+  }
+});
+
+test('a highlighted selection of 24+ characters is clipped instead of the page', () => {
+  const tab = openTab({ body: ARTICLE });
+  const paras = tab.document.querySelectorAll('article p');
+  const select = (...ranges) => {
+    const sel = tab.window.getSelection();
+    sel.removeAllRanges();
+    for (const r of ranges) sel.addRange(r);
+  };
+  const range = (node) => {
+    const r = tab.document.createRange();
+    r.selectNodeContents(node);
+    return r;
+  };
+
+  select(range(paras[1]));
+  const { fromSelection, clip } = clipOf(tab);
+  assert.equal(fromSelection, true);
+  assert.equal(clip.title, 'Field Notes on Vector PDFs (Selected Excerpt)');
+  assert.deepEqual(clip.blocks.map((b) => b.text), [paras[1].textContent]);
+  assert.equal(clip.domain, 'blog.example');
+  assert.equal(clip.estPages, 1);
+
+  const short = tab.document.createRange();
+  short.setStart(paras[0].firstChild, 0);
+  short.setEnd(paras[0].firstChild, 10);
+  select(short);
+  assert.equal(clipOf(tab).fromSelection, false, 'short selections are ignored');
+
+  const img = tab.document.createElement('img');
+  tab.document.querySelector('article').appendChild(img);
+  const imageOnly = tab.document.createRange();
+  imageOnly.selectNode(img);
+  select(imageOnly);
+  assert.equal(tab.window.getSelection().isCollapsed, false);
+  assert.equal(clipOf(tab).fromSelection, false, 'a selection without text is ignored');
+
+  tab.window.getSelection().removeAllRanges();
+  assert.equal(clipOf(tab).fromSelection, false);
+});
+
+test('pages that offer nothing readable cannot be clipped; clipping needs Pro', () => {
+  assert.deepEqual(plain(openTab({ body: ARTICLE }).studio.extractClip(false)), { ok: false, reason: 'pro_required' });
+  assert.deepEqual(clipOf(openTab({ body: '<div>   </div>' })), { ok: false, reason: 'no_readable_content' });
+
+  const svgTab = openTab({ url: 'https://img.example/logo.svg' });
+  svgTab.document.documentElement.removeChild(svgTab.document.body);
+  assert.deepEqual(clipOf(svgTab), { ok: false, reason: 'no_readable_content' }, 'a document without <body>');
+});
+
+test('the title comes from the first H1, then the document title', () => {
+  const title = (body, docTitle) => clipOf(openTab({ body: `${body}<p>${'Body text for the page. '.repeat(3)}</p>`, title: docTitle })).clip.title;
+  assert.equal(title('<h1>  Main   heading </h1>', 'Tab title'), 'Main heading');
+  assert.equal(title('', 'Tab   title'), 'Tab title');
+  assert.equal(title('', ''), 'Untitled Document');
+  assert.equal(title('<h1><svg></svg></h1>', 'Tab title'), 'Tab title');
+});
+
+test('a body H1 identical to the title is not repeated, a different one is kept', () => {
+  const blocks = (h1s) => blocksOf(`<article>${h1s}<p>${'Some article text here. '.repeat(10)}</p></article>`);
+  assert.equal(blocks('<h1>Same Title</h1>')[0].type, 'paragraph');
+  assert.deepEqual(blocks('<h1>Same Title</h1><h1>Other</h1>').slice(0, 1), [{ type: 'heading', level: 1, text: 'Other' }]);
+  assert.equal(blocksOf(`<div class="post-content"><h2>Sub</h2>${'<p>Text that is long enough to be the main content.</p>'.repeat(5)}</div><h1>Page</h1>`)[0].text, 'Sub');
+});
+
+test('the domain drops www. and local files are labelled as local pages', () => {
+  assert.equal(clipOf(openTab({ url: 'https://www.example.org/a', body: ARTICLE })).clip.domain, 'example.org');
+  assert.equal(clipOf(openTab({ url: 'file:///Users/me/notes.html', body: ARTICLE })).clip.domain, 'local-page');
+});
+
+test('word counts treat each CJK character as a word, and count lists and tables', () => {
+  const { clip } = clipOf(openTab({ body: `<article>
+    <p>打印网页 four latin words</p>
+    <ul><li>alpha beta</li><li>gamma</li></ul>
+    <table><tr><td>one two</td><td>three</td></tr></table>
+    <hr>
+  </article>` }));
+  assert.equal(clip.wordCount, 4 + 3 + 3 + 3);
+});
+
+test('serializeParsedToMarkdown writes front matter and every block type', () => {
+  const { serializeParsedToMarkdown } = openTab().studio;
+  const md = serializeParsedToMarkdown({
+    title: 'Notes "quoted"',
+    url: 'https://blog.example/post',
+    platform: 'ChatGPT',
+    blocks: [
+      { type: 'qa-turn', turnIndex: 1, role: 'user', speaker: 'You', blocks: [{ type: 'paragraph', text: 'Question?' }] },
+      { type: 'qa-turn', turnIndex: 2, role: 'assistant', blocks: undefined },
+      { type: 'heading', level: 1, text: 'H1 becomes H2' },
+      { type: 'heading', level: 9, text: 'Capped at H6' },
+      { type: 'heading', text: 'Default H2' },
+      { type: 'code', lang: 'sql', text: 'SELECT 1;' },
+      { type: 'code', lang: 'code', text: 'no fence language' },
+      { type: 'code', text: 'missing language' },
+      { type: 'quote', text: 'line one\nline two' },
+      { type: 'quote' },
+      { type: 'list', ordered: true, items: [{ text: 'first' }, { text: 'second' }] },
+      { type: 'list', items: [{ text: 'bullet' }] },
+      { type: 'list' },
+      { type: 'table', rows: [{ cells: ['A', 'B|C'] }, { cells: ['1', '2'] }] },
+      { type: 'table', rows: [] },
+      { type: 'hr' },
+      { type: 'image', src: 'x.png' },
+    ],
+  });
+  assert.equal(md, [
+    '---',
+    'title: "Notes \\"quoted\\""',
+    'source: "https://blog.example/post"',
+    'platform: "ChatGPT"',
+    'exported_at: "2026-12-06T12:30:00.000Z"',
+    'generator: "CleanPrint Studio v1.1.0"',
+    '---',
+    '',
+    '# Notes "quoted"',
+    '',
+    '## Prompt #1 (You)\n\nQuestion?',
+    '',
+    '## Response #2 ()\n\n',
+    '',
+    '## H1 becomes H2',
+    '',
+    '###### Capped at H6',
+    '',
+    '## Default H2',
+    '',
+    '```sql\nSELECT 1;\n```',
+    '',
+    '```\nno fence language\n```',
+    '',
+    '```\nmissing language\n```',
+    '',
+    '> line one\n> line two',
+    '',
+    '> ',
+    '',
+    '1. first\n2. second',
+    '',
+    '- bullet',
+    '',
+    '',
+    '',
+    '| A | B\\|C |\n| --- | --- |\n| 1 | 2 |',
+    '',
+    '---',
+    '',
+  ].join('\n'));
+});
+
+test('serializeParsedToMarkdown fills in a missing title, source and platform', () => {
+  const { serializeParsedToMarkdown } = openTab().studio;
+  for (const parsed of [undefined, {}]) {
+    const md = serializeParsedToMarkdown(parsed);
+    assert.match(md, /^---\ntitle: "CleanPrint Export"\nsource: ""\nplatform: "Web"\n/);
+    assert.match(md, /\n# CleanPrint Export\n\n\n$/);
+  }
+});

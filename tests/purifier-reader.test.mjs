@@ -1,0 +1,364 @@
+// purifier.js, part 2: the reader overlay it draws over the page, its toolbar, printing, Markdown export and status.
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { createPage, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
+import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
+import { ARTICLE, CHATGPT } from './helpers/fixtures.mjs';
+
+const pages = [];
+afterEach(() => closePages(pages));
+
+/** A tab showing `body`, with purifier.js injected; `chrome` is the content script's extension API, if any. */
+function openTab({ url = 'https://blog.example/post', body = ARTICLE, title, chrome, beforeLoad } = {}) {
+  const page = createPage({ url, body, title });
+  pages.push(page);
+  if (chrome) page.window.chrome = chrome;
+  beforeLoad?.(page);
+  page.load('purifier.js');
+  const { document } = page;
+  const overlay = () => document.getElementById('cleanprint-studio-root');
+  const button = (label) => [...overlay().querySelectorAll('.cp-toolbar button')].find((b) => b.textContent.startsWith(label));
+  return Object.assign(page, {
+    studio: page.window.__CleanPrintStudio,
+    overlay,
+    button,
+    style: () => document.getElementById('cleanprint-studio-style')?.textContent,
+    feedback: () => overlay().querySelector('.cp-tb-feedback').textContent,
+    texts: (selector) => [...overlay().querySelectorAll(selector)].map((n) => n.textContent),
+  });
+}
+
+const RICH = `
+  <article>
+    <h1>Rendering Check</h1>
+    <p>Intro with <code>inline code</code>, <strong>bold</strong>, <em>italic</em>, a <a href="https://ref.example/">link</a>,<br>then more.</p>
+    <h1>Second top-level heading</h1><h4>Fourth level</h4><h6>Sixth level</h6>
+    <pre><code class="language-js">const x = 1;</code></pre>
+    <table><tr><td>Head A</td><td>Head B</td></tr><tr><th>Row head</th><td>Cell</td></tr><tr><td>Plain</td><td>Cell 2</td></tr></table>
+    <blockquote>Quote with <strong>emphasis</strong></blockquote>
+    <ol><li>One</li><li>Two</li></ol><ul><li>Bullet</li></ul>
+    <img src="fig.png" alt="Figure caption"><img src="bare.png">
+    <hr>
+    <p><noscript>Please enable JavaScript to view the comments.</noscript></p>
+  </article>`;
+
+test('activate draws the reader over the page and reports its status', () => {
+  const tab = openTab();
+  Object.defineProperty(tab.window, 'scrollY', { value: 640, configurable: true });
+  const status = plain(tab.studio.activate({ fontSize: 13 }, false));
+
+  assert.equal(status.active, true);
+  assert.equal(status.platform, 'Web Article');
+  assert.equal(status.clutterRemoved, 4);
+  assert.equal(status.inkSavedPct, 52);
+  assert.deepEqual(status.settings, { lowInk: true, hideImages: false, fontSize: 13, theme: 'standard', removeHeaderFooter: false });
+
+  assert.equal(tab.document.documentElement.classList.contains('cleanprint-studio-active'), true);
+  assert.equal(tab.overlay().className, 'cp-theme-standard cp-low-ink');
+  assert.deepEqual(tab.texts('.cp-doc-kicker'), ['Web Article · CleanPrint Edition']);
+  assert.deepEqual(tab.texts('.cp-doc-title'), ['Field Notes on Vector PDFs']);
+  assert.deepEqual(tab.texts('.cp-doc-meta span'), ['Source: blog.example', `${status.wordCount} words · ~1 pg`, 'Purified: 2026-12-06']);
+  assert.equal(tab.overlay().querySelectorAll('.cp-content-flow .cp-para').length, 3);
+  assert.deepEqual(tab.texts('.cp-toolbar button'), ['Eco Low-Ink: ON', 'Images: Shown', 'A-', 'A+', '+ Queue (Pro)', 'Export .md', 'Print / Save Vector PDF', 'Exit Reader']);
+  assert.match(tab.style(), /--cp-font-size: 13pt;/);
+  assert.deepEqual(tab.scrolls, [[0, 0]]);
+});
+
+test('every extracted block type is rendered for print', () => {
+  const tab = openTab({ body: RICH });
+  tab.studio.activate({}, false);
+  const flow = tab.overlay().querySelector('.cp-content-flow');
+  const html = (sel) => [...flow.querySelectorAll(sel)].map((n) => n.outerHTML);
+
+  assert.equal(
+    flow.querySelector('.cp-para').innerHTML,
+    'Intro with <code class="cp-inline-code">inline code</code>, <strong>bold</strong>, <em>italic</em>, a ' +
+      '<a class="cp-link" href="https://ref.example/" target="_blank" rel="noopener noreferrer">link</a>,<br>then more.',
+  );
+  assert.deepEqual([...flow.querySelectorAll('.cp-heading')].map((h) => `${h.tagName}.${h.className}:${h.textContent}`), [
+    'H2.cp-heading cp-h2:Second top-level heading', 'H4.cp-heading cp-h4:Fourth level', 'H4.cp-heading cp-h4:Sixth level',
+  ]);
+  assert.deepEqual(html('.cp-code-block'), ['<div class="cp-code-block cp-avoid-break"><div class="cp-code-header"><span class="cp-code-lang">JS</span></div><pre class="cp-pre"><code>const x = 1;</code></pre></div>']);
+  assert.deepEqual([...flow.querySelectorAll('.cp-table tr')].map((tr) => [...tr.children].map((c) => `${c.tagName}:${c.textContent}`).join(' ')), [
+    'TH:Head A TH:Head B', 'TH:Row head TH:Cell', 'TD:Plain TD:Cell 2',
+  ]);
+  assert.deepEqual(html('.cp-quote'), ['<blockquote class="cp-quote cp-avoid-break">Quote with <strong>emphasis</strong></blockquote>']);
+  assert.deepEqual(html('.cp-list'), ['<ol class="cp-list"><li>One</li><li>Two</li></ol>', '<ul class="cp-list"><li>Bullet</li></ul>']);
+  assert.deepEqual(html('.cp-figure'), [
+    '<figure class="cp-figure cp-avoid-break"><img class="cp-image" src="https://blog.example/fig.png" alt="Figure caption"><figcaption class="cp-figcaption">Figure caption</figcaption></figure>',
+    '<figure class="cp-figure cp-avoid-break"><img class="cp-image" src="https://blog.example/bare.png" alt=""></figure>',
+  ]);
+  assert.deepEqual(html('hr'), ['<hr class="cp-hr">']);
+  assert.equal(flow.lastElementChild.outerHTML, '<p class="cp-para">Please enable JavaScript to view the comments.</p>', 'text with no readable inline nodes is kept as plain text');
+});
+
+test('AI chats are printed as numbered prompt and response cards', () => {
+  const tab = openTab({ url: 'https://chatgpt.com/c/42', body: CHATGPT, title: 'SQLite WAL' });
+  const status = plain(tab.studio.activate({}, true));
+  assert.equal(status.inkSavedPct, 64);
+  assert.deepEqual(tab.texts('.cp-doc-kicker'), ['ChatGPT Conversation Transcript']);
+  assert.deepEqual([...tab.overlay().querySelectorAll('.cp-qa-card')].map((c) => c.className), ['cp-qa-card cp-qa-user', 'cp-qa-card cp-qa-assistant']);
+  assert.deepEqual(tab.texts('.cp-qa-badge'), ['PROMPT #1 · You', 'RESPONSE #2 · ChatGPT']);
+  assert.deepEqual(tab.texts('.cp-qa-assistant .cp-code-lang'), ['SQL']);
+});
+
+test('the toolbar toggles low-ink and images and steps the font size within 10–17 pt', () => {
+  const tab = openTab();
+  tab.studio.activate({ fontSize: 16 }, false);
+
+  tab.button('Eco Low-Ink').click();
+  assert.equal(tab.button('Eco Low-Ink').textContent, 'Eco Low-Ink: OFF');
+  assert.equal(tab.button('Eco Low-Ink').className, 'cp-tb-btn');
+  tab.button('Images').click();
+  assert.equal(tab.button('Images').textContent, 'Images: Hidden');
+  assert.equal(tab.button('Images').className, 'cp-tb-btn cp-tb-active');
+  assert.equal(tab.overlay().className, 'cp-theme-standard cp-hide-images');
+
+  for (let i = 0; i < 4; i++) tab.button('A+').click();
+  assert.equal(tab.overlay().querySelector('[data-cp-label="fontSize"]').textContent, '17pt');
+  for (let i = 0; i < 20; i++) tab.button('A-').click();
+  assert.equal(tab.overlay().querySelector('[data-cp-label="fontSize"]').textContent, '10pt');
+  assert.match(tab.style(), /--cp-font-size: 10pt;/);
+  assert.equal(tab.document.head.querySelectorAll('#cleanprint-studio-style').length, 1, 'one stylesheet, updated in place');
+
+  tab.button('Eco Low-Ink').click();
+  tab.button('Images').click();
+  assert.equal(tab.overlay().className, 'cp-theme-standard cp-low-ink');
+});
+
+test('print page rules follow the theme and the header/footer option', () => {
+  const tab = openTab();
+  const pageRule = () => tab.style().split('\n')[0];
+  const sheetPadding = () => /padding: (.*) !important;\n {2}\}\n {2}#cleanprint-studio-root \.cp-link/.exec(tab.style())[1];
+
+  tab.studio.activate({}, true);
+  assert.equal(pageRule(), '@page { margin: 14mm 15mm; }');
+  assert.equal(sheetPadding(), '0');
+  tab.studio.updateSettings({ theme: 'booklet-2up' }, true);
+  assert.equal(pageRule(), '@page { size: landscape; margin: 10mm; }');
+  tab.studio.updateSettings({ theme: 'booklet-2up', removeHeaderFooter: true }, true);
+  assert.equal(pageRule(), '@page { size: landscape; margin: 0mm; }');
+  tab.studio.updateSettings({ theme: 'academic-serif', removeHeaderFooter: true }, true);
+  assert.equal(pageRule(), '@page { margin: 0mm; }');
+  assert.equal(sheetPadding(), '14mm 15mm');
+  assert.equal(tab.overlay().className, 'cp-theme-academic-serif cp-low-ink');
+  tab.studio.updateSettings({ theme: '' }, true);
+  assert.equal(tab.overlay().className, 'cp-theme-standard cp-low-ink', 'a blank theme falls back to the standard look');
+});
+
+test('Print prints the page; Exit Reader restores it and the scroll position', () => {
+  const tab = openTab();
+  Object.defineProperty(tab.window, 'scrollY', { value: 640, configurable: true });
+  tab.studio.activate({}, false);
+
+  tab.button('Print').click();
+  assert.deepEqual(tab.printed, ['print']);
+
+  tab.button('Exit Reader').click();
+  assert.equal(tab.overlay(), null);
+  assert.equal(tab.style(), undefined);
+  assert.equal(tab.document.documentElement.classList.contains('cleanprint-studio-active'), false);
+  assert.deepEqual(tab.scrolls, [[0, 0], [0, 640]]);
+  assert.equal(tab.studio.getStatus().active, false);
+});
+
+test('Escape closes an open reader and does nothing otherwise', () => {
+  const tab = openTab();
+  const press = (key) => tab.document.dispatchEvent(new tab.window.KeyboardEvent('keydown', { key }));
+
+  press('Escape');
+  assert.deepEqual(tab.scrolls, []);
+  tab.studio.activate({}, false);
+  press('Enter');
+  assert.notEqual(tab.overlay(), null);
+  press('Escape');
+  assert.equal(tab.overlay(), null);
+  assert.deepEqual(tab.scrolls, [[0, 0], [0, 0]]);
+});
+
+test('+ Queue asks free users to unlock and sends Pro clips to the extension', async () => {
+  const free = openTab({ chrome: createExtensionApi() });
+  free.studio.activate({}, false);
+  free.button('+ Queue (Pro)').click();
+  assert.equal(free.feedback(), 'Unlock Pro in toolbar icon');
+  assert.deepEqual(callsTo(free.window.chrome, 'runtime.sendMessage'), []);
+
+  const api = createExtensionApi();
+  api.runtime.messageHandler = () => ({ ok: true, count: 3 });
+  const pro = openTab({ chrome: api });
+  pro.studio.activate({}, true);
+  pro.button('+ Queue PDF').click();
+  await flush();
+  assert.equal(pro.feedback(), 'Queued (3)');
+  const [[msg]] = callsTo(api, 'runtime.sendMessage');
+  assert.equal(msg.type, 'APPEND_CLIP_FROM_PAGE');
+  assert.equal(msg.clip.title, 'Field Notes on Vector PDFs');
+  assert.equal(msg.clip.blocks.length, 3);
+
+  for (const answer of [{ ok: false, reason: 'pro_required' }, undefined]) {
+    api.runtime.messageHandler = () => answer;
+    pro.overlay().querySelector('.cp-tb-feedback').textContent = '';
+    pro.button('+ Queue PDF').click();
+    await flush();
+    assert.equal(pro.feedback(), '', 'a refused clip shows no success message');
+  }
+});
+
+test('+ Queue does nothing for Pro users when there is no extension messaging', () => {
+  for (const chrome of [undefined, { runtime: { id: 'x' } }]) {
+    const tab = openTab({ chrome });
+    tab.studio.activate({}, true);
+    tab.button('+ Queue PDF').click();
+    assert.equal(tab.feedback(), '');
+  }
+});
+
+test("Firefox's browser.* messaging is used when present", async () => {
+  const api = createExtensionApi({ style: 'promise' });
+  api.runtime.messageHandler = () => ({ ok: true, count: 1 });
+  const tab = openTab({ beforeLoad: (page) => { page.window.browser = api; } });
+  tab.studio.activate({}, true);
+  tab.button('+ Queue PDF').click();
+  await flush();
+  assert.equal(tab.feedback(), 'Queued (1)');
+});
+
+test('Export .md downloads the page as Markdown named after its title', async () => {
+  const tab = openTab({ url: 'https://chatgpt.com/c/42', body: CHATGPT, title: 'SQLite WAL: 打印 & Export!' });
+  tab.studio.activate({}, false);
+  tab.button('Export .md').click();
+
+  assert.equal(tab.feedback(), 'Saved .md!');
+  assert.equal(tab.downloads.length, 1);
+  const [download] = tab.downloads;
+  assert.equal(download.download, 'sqlite-wal-打印-export.md');
+  assert.equal(download.attached, true);
+  assert.equal(tab.document.querySelector('a[download]'), null, 'the temporary link is removed');
+
+  const { blob, revoked } = tab.blobs.get(download.href);
+  assert.equal(revoked, false);
+  assert.equal(blob.type, 'text/markdown;charset=utf-8');
+  const md = await blob.text();
+  assert.match(md, /^---\ntitle: "SQLite WAL: 打印 & Export!"\nsource: "https:\/\/chatgpt.com\/c\/42"\nplatform: "ChatGPT"\n/);
+  assert.match(md, /## Prompt #1 \(You\)\n\nHow do I enable WAL mode in SQLite\?/);
+  assert.match(md, /## Response #2 \(ChatGPT\)\n\nRun this once per database:\n\n```sql\nPRAGMA journal_mode = WAL;\n```/);
+
+  assert.deepEqual(tab.runTimers(), [1500]);
+  assert.equal(tab.blobs.get(download.href).revoked, true);
+});
+
+test('pages without a usable title export as cleanprint-export.md', async () => {
+  for (const [body, title] of [['<h1>???</h1><p>Body text long enough to read.</p>', 'x'], ['<h1> </h1><p>Body text long enough to read.</p>', '']]) {
+    const tab = openTab({ body, title });
+    tab.studio.activate({}, false);
+    tab.button('Export .md').click();
+    assert.equal(tab.downloads[0].download, 'cleanprint-export.md');
+  }
+});
+
+test('an untitled page exports with the default Markdown heading', async () => {
+  const tab = openTab({ body: '<h1> </h1><p>Body text long enough to read.</p>', title: '' });
+  tab.studio.activate({}, false);
+  tab.button('Export .md').click();
+  const md = await [...tab.blobs.values()][0].blob.text();
+  assert.match(md, /^---\ntitle: "CleanPrint Export"\n/);
+  assert.match(md, /\n# CleanPrint Export\n\nBody text long enough to read\.\n$/);
+});
+
+test('updateSettings restyles an open reader and is harmless otherwise', () => {
+  const tab = openTab();
+  const closed = plain(tab.studio.updateSettings({ lowInk: false, fontSize: 11 }, false));
+  assert.equal(closed.active, false);
+  assert.equal(closed.inkSavedPct, 28);
+  assert.equal(tab.overlay(), null);
+
+  tab.studio.activate({}, false);
+  tab.studio.updateSettings({ hideImages: true }, false);
+  assert.equal(tab.overlay().className, 'cp-theme-standard cp-low-ink cp-hide-images');
+
+  tab.overlay().remove();
+  assert.equal(plain(tab.studio.updateSettings({}, false)).active, true, 'the page removed the overlay: nothing to restyle');
+});
+
+test('toggle opens and closes the reader; triggerPrint prints after a short delay', () => {
+  const tab = openTab();
+  assert.equal(tab.studio.toggle({}, false).active, true);
+  assert.equal(tab.studio.toggle({}, false).active, false);
+
+  assert.equal(tab.studio.triggerPrint({ lowInk: false }, false).active, true);
+  assert.equal(tab.overlay().className, 'cp-theme-standard');
+  assert.equal(tab.studio.triggerPrint({ lowInk: true }, false).active, true, 'an open reader is reused');
+  assert.equal(tab.overlay().className, 'cp-theme-standard cp-low-ink');
+  assert.equal(tab.document.querySelectorAll('#cleanprint-studio-root').length, 1);
+  assert.deepEqual(tab.runTimers(), [90, 90]);
+  assert.deepEqual(tab.printed, ['print', 'print']);
+});
+
+test('activating again re-renders in place and keeps the original scroll position', () => {
+  const tab = openTab();
+  Object.defineProperty(tab.window, 'scrollY', { value: 300, configurable: true });
+  tab.studio.activate({}, false);
+  Object.defineProperty(tab.window, 'scrollY', { value: 0, configurable: true });
+  tab.studio.activate({ hideImages: true }, false);
+
+  assert.equal(tab.document.querySelectorAll('#cleanprint-studio-root').length, 1);
+  tab.studio.deactivate();
+  assert.deepEqual(tab.scrolls.at(-1), [0, 300]);
+});
+
+test('clipping while the reader is open never copies the reader itself', () => {
+  const tab = openTab({ body: '<span>Loose text on a page with no article container.</span>' });
+  tab.studio.activate({}, true);
+  const { clip } = plain(tab.studio.extractClip(true));
+  assert.deepEqual(clip.blocks.map((b) => b.text), ['Loose text on a page with no article container.']);
+});
+
+test('getStatus estimates the page before the reader opens and reports the parse after', () => {
+  const tab = openTab();
+  const before = plain(tab.studio.getStatus());
+  assert.deepEqual(
+    { active: before.active, pageType: before.pageType, platform: before.platform, clutterRemoved: before.clutterRemoved, wordCount: before.wordCount, estPages: before.estPages },
+    { active: false, pageType: 'article', platform: 'Web Article', clutterRemoved: 4, wordCount: 80, estPages: 1 },
+  );
+
+  const long = openTab({ body: `<article>${'<p>word </p>'.repeat(2000)}</article>` });
+  assert.equal(long.studio.getStatus().wordCount, Math.round(long.document.body.innerText.length / 6));
+
+  const after = plain(tab.studio.activate({}, false));
+  assert.equal(after.wordCount, tab.studio.extractClip(true).clip.wordCount);
+});
+
+test('getStatus works on a page without <body> and outside any page', () => {
+  const tab = openTab({ url: 'https://img.example/logo.svg' });
+  tab.document.documentElement.removeChild(tab.document.body);
+  assert.equal(tab.studio.getStatus().wordCount, 80);
+
+  const realm = createRealm();
+  runScript('purifier.js', realm);
+  assert.deepEqual(plain(realm.__CleanPrintStudio.getStatus()), {
+    active: false, pageType: 'article', platform: 'Headless', clutterRemoved: 0, wordCount: 0, estPages: 1,
+  });
+});
+
+test('browsers that reject case-insensitive selectors still get a clutter estimate', () => {
+  const tab = openTab({
+    beforeLoad: (page) => {
+      const original = page.document.querySelectorAll.bind(page.document);
+      page.document.querySelectorAll = (selector) => {
+        if (/ i\]/.test(selector)) throw new page.window.DOMException('not a valid selector', 'SyntaxError');
+        return original(selector);
+      };
+    },
+  });
+  assert.equal(tab.studio.getStatus().clutterRemoved, 4);
+});
+
+test('injecting the purifier twice keeps the first copy; an older copy is replaced', () => {
+  const tab = openTab();
+  const first = tab.window.__CleanPrintStudio;
+  tab.load('purifier.js');
+  assert.equal(tab.window.__CleanPrintStudio, first);
+
+  const old = openTab({ beforeLoad: (page) => { page.window.__CleanPrintStudio = { version: '1.0.0' }; } });
+  assert.equal(old.window.__CleanPrintStudio.version, '1.1.0');
+});
