@@ -92,27 +92,31 @@
       "checkoutUrlZh": ""
     },
     "pnpTrilogyBundle": {
-      "priceUsd": "$7.99",
-      "singlePriceUsd": "$3.99",
-      "priceCny": "¥19.9",
-      "itchUrl": "https://stardustdemo.itch.io/star-chef-showdown",
+      "priceUsd": "$4.99",
+      "singlePriceUsd": "$2.99",
+      "priceCny": "¥6.9",
+      "itchUrl": "https://icodewoods.itch.io/star-chef-showdown",
       "gumroadUrl": "https://stardustdemo.gumroad.com/l/pocket-tabletop-trilogy",
+      "checkoutUrlZh": "https://ifdian.net/item/0862e352f1c011f1838a525400c8052f",
       "mianbaoduoUrl": ""
     },
     "pnpPokerQuartet": {
-      "priceUsd": "$8.99",
-      "singlePriceUsd": "$3.99",
-      "priceCny": "¥22.9",
+      "priceUsd": "$5.99",
+      "singlePriceUsd": "$2.99",
+      "priceCny": "¥6.9",
       "pendingDedicatedGumroadPermalink": "poker-duel-quartet",
-      "itchUrl": "",
+      "itchUrl": "https://icodewoods.itch.io/tidal-trade-league",
       "gumroadUrl": "https://stardustdemo.gumroad.com/l/pocket-tabletop-trilogy?option=IcGCvNC7LFH_0moT4RUlkQ==",
+      "checkoutUrlZh": "https://ifdian.net/item/0862e352f1c011f1838a525400c8052f",
       "mianbaoduoUrl": ""
     },
     "pnpCompleteAnthology": {
-      "priceUsd": "$13.99",
-      "priceCny": "¥34.9",
+      "priceUsd": "$9.99",
+      "priceCny": "¥12.9",
       "pendingDedicatedGumroadPermalink": "complete-7game-pnp-anthology",
+      "itchUrl": "https://icodewoods.itch.io/pocket-tabletop-7-games",
       "gumroadUrl": "https://stardustdemo.gumroad.com/l/pocket-tabletop-trilogy?option=qiH0_D58nuVgnd4SC3q3lQ==",
+      "checkoutUrlZh": "https://ifdian.net/item/0862e352f1c011f1838a525400c8052f",
       "mianbaoduoUrl": ""
     },
     "freelancerOsKit": {
@@ -126,7 +130,7 @@
     },
     "tabletopCreatorKit": {
       "priceUsd": "$12.99",
-      "itchUrl": "https://stardustdemo.itch.io/tabletop-pnp-creator-kit",
+      "itchUrl": "https://icodewoods.itch.io/tabletop-pnp-creator-kit",
       "gumroadUrl": "https://stardustdemo.gumroad.com/l/tabletop-pnp-creator-kit"
     },
     "citizenshipPrep2025": {
