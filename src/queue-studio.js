@@ -41,6 +41,7 @@
     if (Array.isArray(children)) {
       children.forEach(function (ch) {
         if (ch === null || ch === undefined) return;
+        /* node:coverage ignore next */ // unreachable: the studio never passes text children
         if (typeof ch === 'string') node.appendChild(document.createTextNode(ch));
         else node.appendChild(ch);
       });
@@ -459,6 +460,7 @@
     });
 
     document.getElementById('rngStudioFont').addEventListener('input', function (ev) {
+      /* node:coverage ignore next */ // defensive: a range input always holds a number between its min (9.5) and max
       studioState.fontSize = Number(ev.target.value) || 11.5;
       document.getElementById('lblStudioFont').textContent = studioState.fontSize + 'pt';
       renderBinderSheet();

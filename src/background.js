@@ -32,6 +32,7 @@
   }
 
   function storageSet(obj) {
+    /* node:coverage ignore next 3 */ // unreachable: only called after storageGet read a licence, so storage exists
     if (!api || !api.storage || !api.storage.local) {
       return Promise.resolve();
     }

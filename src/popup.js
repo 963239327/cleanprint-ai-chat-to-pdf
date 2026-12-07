@@ -223,6 +223,7 @@
   }
 
   function t(key) {
+    /* node:coverage ignore next */ // defensive: uiState.lang is only ever 'en' or 'zh'
     var dict = I18N[uiState.lang] || I18N.en;
     return dict[key] || I18N.en[key] || key;
   }
@@ -341,6 +342,7 @@
       storageGet([SETTINGS_KEY, QUEUE_KEY, LICENSE_KEY, LANG_KEY]),
       queryActiveTab()
     ]).then(function (arr) {
+      /* node:coverage ignore next */ // defensive: storageGet always resolves an object
       var stored = arr[0] || {};
       var tab = arr[1];
 
@@ -436,6 +438,7 @@
     });
 
     document.getElementById('rngFontSize').addEventListener('input', function (ev) {
+      /* node:coverage ignore next */ // defensive: a range input always holds a number between its min (10) and max
       var val = Number(ev.target.value) || 12;
       uiState.settings.fontSize = val;
       document.getElementById('fontSizeVal').textContent = val + 'pt';

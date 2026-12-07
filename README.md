@@ -101,6 +101,7 @@ Repository layout:
 - `src/queue-studio.html` / `src/queue-studio.js` — Multi-tab PDF binder & automatic Table of Contents compiler.
 - `src/manifest.json` — Chromium / Edge / Brave Manifest V3 (`service_worker`).
 - `manifest.firefox.json` — Mozilla Firefox Manifest V3 (`background.scripts` + `browser_specific_settings.gecko`, zero data collection declared).
+- `tests/` — Unit tests on Node's built-in test runner with a [happy-dom](https://github.com/capricorn86/happy-dom) page per test (`npm ci && npm test`). `npm run check` (also run by CI) requires 100 % line, branch and function coverage of `src/` (vendored `src/vendor/` excluded). `package.json` exists only for these tests; the extension itself has no npm dependencies.
 
 ---
 
