@@ -15,8 +15,8 @@
     "--experimental-test-isolation=none"
   ],
   "floor": {
-    "lines": 12.1,
-    "branches": 12.5,
-    "functions": 12.8
+    "lines": 82.9,
+    "branches": 88.1,
+    "functions": 88.3
   }
 }

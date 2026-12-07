@@ -1,0 +1,354 @@
+import { test, afterEach } from 'node:test';
+import assert from 'node:assert/strict';
+import { createPage, pageBody, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
+import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
+import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
+
+const QUEUE = 'cleanprint_queue_v1';
+const LICENSE = 'cleanprint_license_v1';
+const KEY = 'ABCDEF12-3456-7890-ABCD-EF1234567890';
+
+const pages = [];
+afterEach(() => closePages(pages));
+
+const clip = (n, extra = {}) => ({
+  id: `clip_${n}`,
+  title: `Clip ${n}`,
+  domain: `site${n}.example`,
+  platform: `Platform ${n}`,
+  url: `https://site${n}.example/post`,
+  wordCount: 100 * n,
+  estPages: n,
+  blocks: [{ type: 'paragraph', text: `Body of clip ${n}.` }],
+  ...extra,
+});
+
+/** Opens queue-studio.html with queue-studio.js, a fake extension API and a fake licence SDK. */
+async function openStudio({ storage = {}, sdk = createSdk(), apiName = 'chrome', style = 'callback', beforeLoad } = {}) {
+  const page = createPage({ url: 'chrome-extension://cleanprint-test/queue-studio.html', body: pageBody('queue-studio.html') });
+  pages.push(page);
+  const api = createExtensionApi({ storage, style });
+  if (apiName) page.window[apiName] = api;
+  if (sdk) page.window.CraftLeafSDK = sdk;
+  beforeLoad?.(page);
+  page.load('queue-studio.js');
+  await flush();
+  const { document, window } = page;
+  const $ = (id) => document.getElementById(id);
+  const sheet = () => $('binderSheet');
+  const texts = (selector, root = sheet()) => [...root.querySelectorAll(selector)].map((n) => n.textContent);
+  const change = async (id, prop, value, type = 'change') => {
+    $(id)[prop] = value;
+    $(id).dispatchEvent(new window.Event(type));
+    await flush();
+  };
+  const click = async (target) => {
+    (typeof target === 'string' ? $(target) : target).click();
+    await flush();
+  };
+  const gateShown = () => !$('proGateBox').classList.contains('hidden');
+  const pageRule = () => document.getElementById('cleanprint-binder-page-rule').textContent;
+  return { page, api, sdk, $, sheet, texts, change, click, gateShown, pageRule };
+}
+
+test('an empty queue shows the empty binder and the Pro gate', async () => {
+  const { $, texts, gateShown, sheet } = await openStudio();
+
+  assert.equal($('lblClipCount').textContent, '0');
+  assert.match($('clipItemsList').textContent, /^Queue is empty/);
+  assert.equal(gateShown(), true);
+  assert.deepEqual(texts('.binder-title'), ['CleanPrint Research & AI-Chat Compendium']);
+  assert.deepEqual(texts('.binder-sub'), ['Compiled Locally with CleanPrint Studio · Vector Print Edition']);
+  assert.deepEqual(texts('.binder-stats span'), ['0 Clipped Sources', '0 Total Words (~1 Pages)', 'Compiled: 2026-12-06']);
+  assert.deepEqual(texts('.empty-state h2'), ['Your Multi-Article Print Queue is Ready']);
+  assert.equal(sheet().querySelector('.binder-toc'), null);
+});
+
+test('Pro users do not see the gate', async () => {
+  const { gateShown } = await openStudio({ sdk: createSdk({ unlocked: true }) });
+  assert.equal(gateShown(), false);
+});
+
+test('queued clips are compiled into chapters with a table of contents', async () => {
+  const third = clip(3, { platform: '', estPages: 0, url: '', wordCount: 0 });
+  const fourth = clip(4, { domain: undefined, url: undefined });
+  const { $, sheet, texts } = await openStudio({ storage: { [QUEUE]: [clip(1), clip(2), third, fourth] } });
+
+  assert.equal($('lblClipCount').textContent, '4');
+  assert.deepEqual(texts('.clip-name', $('clipItemsList')), ['1. Clip 1', '2. Clip 2', '3. Clip 3', '4. Clip 4']);
+  assert.deepEqual(texts('.clip-sub', $('clipItemsList')), ['Platform 1 · 100 words', 'Platform 2 · 200 words', 'site3.example · 0 words', 'Platform 4 · 400 words']);
+
+  assert.deepEqual(texts('.binder-stats span').slice(0, 2), ['4 Clipped Sources', '700 Total Words (~2 Pages)']);
+  assert.deepEqual(texts('.toc-link'), ['1. Clip 1', '2. Clip 2', '3. Clip 3', '4. Clip 4']);
+  assert.deepEqual([...sheet().querySelectorAll('.toc-link')].map((a) => a.getAttribute('href')), ['#chapter-1', '#chapter-2', '#chapter-3', '#chapter-4']);
+  assert.deepEqual(texts('.toc-meta'), ['Platform 1 · 100w · p.1', 'Platform 2 · 200w · p.2', 'site3.example · 0w · p.4', 'Platform 4 · 400w · p.5']);
+
+  assert.deepEqual([...sheet().querySelectorAll('.binder-chapter')].map((s) => s.id), ['chapter-1', 'chapter-2', 'chapter-3', 'chapter-4']);
+  assert.deepEqual(texts('.chapter-badge'), ['SECTION 1 · Platform 1', 'SECTION 2 · Platform 2', 'SECTION 3 · WEB ARTICLE', 'SECTION 4 · Platform 4']);
+  assert.deepEqual(texts('.chapter-source'), ['site1.example — https://site1.example/post', 'site2.example — https://site2.example/post', 'site3.example', '']);
+  assert.deepEqual(texts('.chapter-flow .b-para'), ['Body of clip 1.', 'Body of clip 2.', 'Body of clip 3.', 'Body of clip 4.']);
+});
+
+test('every block type a clip can hold is laid out', async () => {
+  const blocks = [
+    {
+      type: 'qa-turn', turnIndex: 1, role: 'user', speaker: 'You',
+      blocks: [{ type: 'paragraph', text: 'Question?' }],
+    },
+    { type: 'qa-turn', turnIndex: 2, role: 'assistant', blocks: [{ type: 'paragraph', text: 'Answer.' }] },
+    { type: 'heading', level: 1, text: 'Top' },
+    { type: 'heading', level: 3, text: 'Middle' },
+    { type: 'heading', level: 6, text: 'Deep' },
+    { type: 'heading', text: 'No level' },
+    { type: 'paragraph' },
+    { type: 'code', lang: 'sql', text: 'SELECT 1;' },
+    { type: 'code', text: 'plain' },
+    { type: 'table', rows: [{ header: false, cells: ['A', 'B'] }, { header: true, cells: ['C'] }, { cells: ['d'] }, {}] },
+    { type: 'table' },
+    { type: 'quote', text: 'Quoted' },
+    { type: 'list', ordered: true, items: [{ text: 'one' }, {}] },
+    { type: 'list', items: [{ text: 'bullet' }] },
+    { type: 'list' },
+    { type: 'image', src: 'https://img.example/a.png', alt: 'Diagram' },
+    { type: 'image', src: 'https://img.example/b.png' },
+    { type: 'image', alt: 'no source' },
+    { type: 'hr' },
+  ];
+  const { sheet, texts } = await openStudio({ storage: { [QUEUE]: [clip(1, { blocks }), clip(2, { blocks: undefined })] } });
+  const flow = sheet().querySelectorAll('.chapter-flow')[0];
+
+  assert.deepEqual([...flow.querySelectorAll('.b-qa')].map((n) => n.className), ['b-qa b-qa-user', 'b-qa b-qa-assistant']);
+  assert.deepEqual(texts('.b-qa-role', flow), ['PROMPT #1 · You', 'RESPONSE #2 · ']);
+  assert.deepEqual(texts('.b-qa .b-para', flow), ['Question?', 'Answer.']);
+  assert.deepEqual([...flow.querySelectorAll('.b-heading')].map((h) => `${h.tagName}:${h.textContent}`), ['H2:Top', 'H3:Middle', 'H4:Deep', 'H2:No level']);
+  assert.equal(flow.querySelectorAll('.b-para')[2].textContent, '', 'a paragraph without text stays empty');
+  assert.deepEqual(texts('.b-code-head', flow), ['sql', 'code']);
+  assert.deepEqual(texts('.b-code code', flow), ['SELECT 1;', 'plain']);
+  const [table, emptyTable] = flow.querySelectorAll('.b-table');
+  assert.deepEqual([...table.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => `${c.tagName}:${c.textContent}`)), [
+    ['TH:A', 'TH:B'], ['TH:C'], ['TD:d'], [],
+  ]);
+  assert.equal(emptyTable.children.length, 0);
+  assert.deepEqual(texts('.b-quote', flow), ['Quoted']);
+  assert.deepEqual([...flow.querySelectorAll('.b-list')].map((l) => `${l.tagName}:${[...l.children].map((li) => li.textContent).join('|')}`), ['OL:one|', 'UL:bullet', 'UL:']);
+  assert.deepEqual([...flow.querySelectorAll('.b-figure img')].map((i) => [i.getAttribute('src'), i.getAttribute('alt')]), [
+    ['https://img.example/a.png', 'Diagram'], ['https://img.example/b.png', ''],
+  ]);
+  assert.equal(flow.querySelector('hr'), null, 'unknown block types are skipped');
+  assert.equal(sheet().querySelectorAll('.chapter-flow')[1].children.length, 0, 'a clip without blocks has an empty chapter');
+});
+
+test('clips can be reordered and removed from the sidebar, and the change is saved', async () => {
+  const { $, api, click, texts } = await openStudio({ storage: { [QUEUE]: [clip(1), clip(2), clip(3)] } });
+  const order = () => api.data[QUEUE].map((c) => c.id);
+  const buttons = (title) => [...$('clipItemsList').querySelectorAll(`button[title="${title}"]`)];
+
+  await click(buttons('Move Up')[0]);
+  await click(buttons('Move Down')[2]);
+  assert.deepEqual(callsTo(api, 'storage.set'), [], 'moving past either end changes nothing');
+
+  await click(buttons('Move Down')[0]);
+  assert.deepEqual(order(), ['clip_2', 'clip_1', 'clip_3']);
+  await click(buttons('Move Up')[2]);
+  assert.deepEqual(order(), ['clip_2', 'clip_3', 'clip_1']);
+  await click(buttons('Remove')[1]);
+  assert.deepEqual(order(), ['clip_2', 'clip_1']);
+
+  assert.deepEqual(texts('.clip-name', $('clipItemsList')), ['1. Clip 2', '2. Clip 1']);
+  assert.deepEqual(texts('.chapter-title'), ['Clip 2', 'Clip 1']);
+  assert.deepEqual(callsTo(api, 'runtime.sendMessage'), [[{ type: 'SYNC_BADGE' }], [{ type: 'SYNC_BADGE' }], [{ type: 'SYNC_BADGE' }]]);
+});
+
+test('layout controls restyle the binder and its print page rule', async () => {
+  const { $, change, sheet, pageRule, page } = await openStudio({ storage: { [QUEUE]: [clip(1), clip(2)] } });
+  assert.equal(sheet().className, 'binder-sheet theme-academic-serif low-ink');
+  assert.equal(pageRule(), '@page { margin: 0mm; }\n@media print { .binder-sheet { padding: 13mm 15mm !important; } }');
+
+  await change('selStudioTheme', 'value', 'booklet-2up');
+  await change('chkStudioLowInk', 'checked', false);
+  await change('chkStudioHideImg', 'checked', true);
+  assert.equal(sheet().className, 'binder-sheet theme-booklet-2up hide-images');
+  assert.equal(pageRule(), '@page { size: landscape; margin: 0mm; }\n@media print { .binder-sheet { padding: 13mm 15mm !important; } }');
+
+  await change('chkStudioMarginless', 'checked', false);
+  assert.equal(pageRule(), '@page { size: landscape; margin: 13mm 15mm; }\n@media print { .binder-sheet { padding: 0 !important; } }');
+
+  await change('chkToc', 'checked', false);
+  assert.equal(sheet().querySelector('.binder-toc'), null);
+  await change('chkPageBreak', 'checked', true);
+  assert.deepEqual([...sheet().querySelectorAll('.binder-chapter')].map((s) => s.className), ['binder-chapter', 'binder-chapter page-break-before']);
+
+  await change('rngStudioFont', 'value', '13', 'input');
+  assert.equal($('lblStudioFont').textContent, '13pt');
+  assert.equal(sheet().style.getPropertyValue('--binder-font-size'), '13pt');
+  assert.equal(page.document.head.querySelectorAll('#cleanprint-binder-page-rule').length, 1, 'one page rule, reused on every render');
+});
+
+test('the cover follows the title and subtitle fields', async () => {
+  const { change, texts } = await openStudio();
+  await change('inpDocTitle', 'value', '  Thesis sources  ', 'input');
+  await change('inpDocSubtitle', 'value', '  Chapter 2 reading  ', 'input');
+  assert.deepEqual(texts('.binder-title'), ['Thesis sources']);
+  assert.deepEqual(texts('.binder-sub'), ['Chapter 2 reading']);
+
+  for (const blank of ['   ', '']) {
+    await change('inpDocSubtitle', 'value', blank, 'input');
+    assert.deepEqual(texts('.binder-sub'), [], 'a blank subtitle is left out');
+  }
+
+  await change('inpDocTitle', 'value', '', 'input');
+  assert.deepEqual(texts('.binder-title'), ['CleanPrint Research Compendium']);
+});
+
+test('+ Sample Pack loads two demo clips and Clear empties the queue', async () => {
+  const { $, api, click, texts, page } = await openStudio();
+  await click('btnLoadSample');
+  assert.deepEqual(api.data[QUEUE].map((c) => c.title), [
+    'Designing Zero-Latency SQLite Write-Ahead Logging (WAL) Systems',
+    'Manifest V3 Least-Privilege Architecture Checklist',
+  ]);
+  assert.deepEqual(plain(page.window.__CleanPrintQueueStudio.buildSampleClips()), api.data[QUEUE]);
+  assert.equal(api.data[QUEUE][0].clippedAt, '2026-12-06T12:30:00.000Z');
+  assert.deepEqual(texts('.toc-meta'), ['ChatGPT · 310w · p.1', 'MDN Docs · 240w · p.2']);
+  assert.deepEqual(texts('.b-code-head'), ['sql']);
+
+  await click('btnClearQueue');
+  assert.deepEqual(api.data[QUEUE], []);
+  assert.equal($('lblClipCount').textContent, '0');
+});
+
+test('Unlock verifies the key with Gumroad and saves it', async () => {
+  const { $, api, click, sdk } = await openStudio({ sdk: createSdk({ licenses: { [KEY]: VALID } }) });
+  $('inpStudioKey').value = `  ${KEY} `;
+  await click('btnStudioUnlock');
+
+  assert.deepEqual(sdk.calls.at(-1), ['verifyLicense', 'cleanPrintPro', KEY]);
+  assert.deepEqual(api.data[LICENSE], { key: KEY, mode: 'gumroad', cachedAt: '2026-12-06T12:30:00.000Z' });
+});
+
+test('Unlock explains empty, offline and rejected keys', async () => {
+  const sdk = createSdk({ licenses: { 'OFFLINE-KEY-1': OFFLINE, 'REFUNDED-KEY-1': REFUNDED, 'NO-ANSWER-1': undefined } });
+  const { $, click, gateShown } = await openStudio({ sdk });
+  const tryKey = async (key) => {
+    $('inpStudioKey').value = key;
+    await click('btnStudioUnlock');
+    return $('studioGateMsg').textContent;
+  };
+
+  assert.equal(await tryKey(''), 'Paste the Gumroad License Key from your CleanPrint Pro or All-Access receipt.');
+  assert.equal(await tryKey('OFFLINE-KEY-1'), 'Network unreachable — connect to verify your Gumroad License Key.');
+  for (const key of ['REFUNDED-KEY-1', 'NO-ANSWER-1']) {
+    assert.equal(await tryKey(key), 'Invalid or refunded Gumroad License Key (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX).');
+  }
+  assert.equal(gateShown(), true);
+});
+
+test('Unlock needs the licence SDK', async () => {
+  const { $, click } = await openStudio({ sdk: null });
+  $('inpStudioKey').value = KEY;
+  await click('btnStudioUnlock');
+  assert.equal($('studioGateMsg').textContent, 'Paste the Gumroad License Key from your CleanPrint Pro or All-Access receipt.');
+});
+
+test('printing the combined PDF needs Pro and at least one clip', async () => {
+  const locked = await openStudio({ storage: { [QUEUE]: [clip(1)] } });
+  await locked.click('btnPrintCombined');
+  assert.match(locked.$('studioGateMsg').textContent, /^Please unlock CleanPrint Pro/);
+  assert.equal(locked.page.document.activeElement, locked.$('inpStudioKey'));
+  assert.deepEqual(locked.page.printed, []);
+
+  const empty = await openStudio({ sdk: createSdk({ unlocked: true }) });
+  await empty.click('btnPrintCombined');
+  assert.equal(empty.$('printStatusHint').textContent, 'Add at least 1 clip (or click "+ Sample Pack") before printing.');
+  assert.deepEqual(empty.page.printed, []);
+
+  const ready = await openStudio({ sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: [clip(1)] } });
+  await ready.click('btnPrintCombined');
+  assert.deepEqual(ready.page.printed, ['print']);
+});
+
+test('a saved key is re-verified on open to lift the gate', async () => {
+  const valid = await openStudio({ sdk: createSdk({ licenses: { [KEY]: VALID } }), storage: { [LICENSE]: { key: KEY } } });
+  assert.equal(valid.gateShown(), false);
+
+  const refunded = await openStudio({ sdk: createSdk({ licenses: { [KEY]: REFUNDED } }), storage: { [LICENSE]: { key: KEY } } });
+  assert.equal(refunded.gateShown(), true);
+
+  for (const [storage, sdk] of [[{ [LICENSE]: { key: 'short' } }, createSdk()], [{ [LICENSE]: { key: KEY } }, null]]) {
+    const skipped = await openStudio({ storage, sdk });
+    assert.equal(skipped.gateShown(), true);
+    assert.equal(sdk?.calls.some((c) => c[0] === 'verifyLicense') ?? false, false);
+  }
+});
+
+test('the studio follows queue and licence changes made in other extension pages', async () => {
+  const { $, api, gateShown, texts } = await openStudio({ sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: [clip(1)] } });
+  const fire = async (changes, area = 'local') => {
+    api.storage.onChanged.dispatch(changes, area);
+    await flush();
+  };
+
+  await fire({ [QUEUE]: { newValue: [clip(1), clip(2)] } });
+  assert.equal($('lblClipCount').textContent, '2');
+  await fire({ [QUEUE]: { newValue: [clip(5)] } }, 'sync');
+  assert.equal($('lblClipCount').textContent, '2', 'other storage areas are ignored');
+  await fire({ [QUEUE]: { oldValue: [clip(1)] } });
+  assert.equal($('lblClipCount').textContent, '0', 'a removed queue empties the studio');
+
+  await fire({ [LICENSE]: { oldValue: { key: KEY } } });
+  assert.equal(gateShown(), false, 'a removed licence record alone does not lock');
+  await fire({ [LICENSE]: { newValue: { unlocked: false } } });
+  assert.equal(gateShown(), true, 'Reset Key in the options page locks the studio');
+  await fire({ [LICENSE]: { newValue: { unlocked: true } } });
+  assert.equal(gateShown(), false);
+  assert.deepEqual(texts('.binder-title'), ['CleanPrint Research & AI-Chat Compendium']);
+});
+
+test("Firefox's promise-based browser.* API works the same", async () => {
+  const { $, api, click } = await openStudio({ apiName: 'browser', style: 'promise', storage: { [QUEUE]: [clip(1), clip(2)] } });
+  assert.equal($('lblClipCount').textContent, '2');
+  await click('btnClearQueue');
+  assert.deepEqual(api.data[QUEUE], []);
+});
+
+test('storage failures leave an empty, usable studio', async () => {
+  for (const style of ['throw', 'reject', 'callback-empty', 'promise-empty']) {
+    const { $, api, click } = await openStudio({ style, storage: { [QUEUE]: [clip(1)] } });
+    assert.equal($('lblClipCount').textContent, '0', style);
+
+    api.storage.local.writeStyle = style === 'callback-empty' || style === 'promise-empty' ? 'promise' : style;
+    await click('btnLoadSample');
+    assert.equal($('lblClipCount').textContent, '2', style);
+  }
+});
+
+test('without extension APIs the studio still previews the sample pack', async () => {
+  const { $, click } = await openStudio({ apiName: null });
+  await click('btnLoadSample');
+  assert.equal($('lblClipCount').textContent, '2');
+
+  const noMessaging = await openStudio();
+  delete noMessaging.api.runtime.sendMessage;
+  await noMessaging.click('btnLoadSample');
+  assert.equal(noMessaging.api.data[QUEUE].length, 2);
+  assert.deepEqual(callsTo(noMessaging.api, 'runtime.sendMessage'), []);
+});
+
+test('while the page is still loading, setup waits for DOMContentLoaded', async () => {
+  const { $, page } = await openStudio({
+    storage: { [QUEUE]: [clip(1)] },
+    beforeLoad: (p) => Object.defineProperty(p.document, 'readyState', { value: 'loading', configurable: true }),
+  });
+  assert.equal($('lblClipCount').textContent, '0');
+  page.document.dispatchEvent(new page.window.Event('DOMContentLoaded'));
+  await flush();
+  assert.equal($('lblClipCount').textContent, '1');
+});
+
+test('evaluated without a page (no window or document) only the sample pack is exposed', () => {
+  const api = createExtensionApi();
+  const realm = createRealm({ chrome: api });
+  runScript('queue-studio.js', realm);
+  assert.equal(realm.__CleanPrintQueueStudio.buildSampleClips().length, 2);
+  assert.deepEqual(api.calls, []);
+});
