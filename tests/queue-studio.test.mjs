@@ -217,13 +217,17 @@ test('+ Sample Pack loads two demo clips and Clear empties the queue', async () 
   assert.equal($('lblClipCount').textContent, '0');
 });
 
-test('Unlock verifies the key with Gumroad and saves it', async () => {
-  const { $, api, click, sdk } = await openStudio({ sdk: createSdk({ licenses: { [KEY]: VALID } }) });
+test('Unlock verifies the key with Gumroad, saves it and keeps the studio unlocked', async () => {
+  const { $, api, click, sdk, gateShown, page } = await openStudio({ sdk: createSdk({ licenses: { [KEY]: VALID } }), storage: { [QUEUE]: [clip(1)] } });
   $('inpStudioKey').value = `  ${KEY} `;
   await click('btnStudioUnlock');
 
   assert.deepEqual(sdk.calls.at(-1), ['verifyLicense', 'cleanPrintPro', KEY]);
   assert.deepEqual(api.data[LICENSE], { key: KEY, mode: 'gumroad', cachedAt: '2026-12-06T12:30:00.000Z' });
+  assert.equal(gateShown(), false, 'still unlocked after the storage change event for the saved key');
+  await click('btnPrintCombined');
+  assert.deepEqual(page.printed, ['print']);
+  assert.equal(sdk.calls.filter((c) => c[0] === 'verifyLicense').length, 1, 'the key it just verified is not checked again');
 });
 
 test('Unlock explains empty, offline and rejected keys', async () => {
@@ -281,8 +285,8 @@ test('a saved key is re-verified on open to lift the gate', async () => {
   }
 });
 
-test('the studio follows queue and licence changes made in other extension pages', async () => {
-  const { $, api, gateShown, texts } = await openStudio({ sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: [clip(1)] } });
+test('the studio follows queue changes made in other extension pages', async () => {
+  const { $, api, texts } = await openStudio({ storage: { [QUEUE]: [clip(1)] } });
   const fire = async (changes, area = 'local') => {
     api.storage.onChanged.dispatch(changes, area);
     await flush();
@@ -294,14 +298,34 @@ test('the studio follows queue and licence changes made in other extension pages
   assert.equal($('lblClipCount').textContent, '2', 'other storage areas are ignored');
   await fire({ [QUEUE]: { oldValue: [clip(1)] } });
   assert.equal($('lblClipCount').textContent, '0', 'a removed queue empties the studio');
-
-  await fire({ [LICENSE]: { oldValue: { key: KEY } } });
-  assert.equal(gateShown(), false, 'a removed licence record alone does not lock');
-  await fire({ [LICENSE]: { newValue: { unlocked: false } } });
-  assert.equal(gateShown(), true, 'Reset Key in the options page locks the studio');
-  await fire({ [LICENSE]: { newValue: { unlocked: true } } });
-  assert.equal(gateShown(), false);
   assert.deepEqual(texts('.binder-title'), ['CleanPrint Research & AI-Chat Compendium']);
+});
+
+test('a key saved in another extension page unlocks the open studio once Gumroad verifies it', async () => {
+  const sdk = createSdk({ licenses: { [KEY]: VALID } });
+  const { api, gateShown } = await openStudio({ sdk });
+  const save = async (record) => {
+    api.storage.local.set({ [LICENSE]: record }, () => {});
+    await flush();
+  };
+
+  await save({ key: 'REFUNDED-KEY-0001', mode: 'gumroad', cachedAt: '2026-12-06T12:30:00.000Z' });
+  assert.equal(gateShown(), true, 'a key Gumroad rejects does not unlock');
+  await save({ unlocked: true });
+  assert.equal(gateShown(), true, 'a record without a key is not proof of purchase');
+  await save({ key: KEY, mode: 'gumroad', cachedAt: '2026-12-06T12:30:00.000Z' });
+  assert.equal(gateShown(), false);
+  assert.deepEqual(sdk.calls.filter((c) => c[0] === 'verifyLicense').map((c) => c[2]), ['REFUNDED-KEY-0001', KEY]);
+});
+
+test('Reset Key, or a licence the popup removed, locks the open studio', async () => {
+  for (const change of [{ newValue: { unlocked: false } }, { oldValue: { key: KEY }, newValue: null }, { oldValue: { key: KEY } }]) {
+    const { api, gateShown } = await openStudio({ sdk: createSdk({ unlocked: true }) });
+    assert.equal(gateShown(), false);
+    api.storage.onChanged.dispatch({ [LICENSE]: change }, 'local');
+    await flush();
+    assert.equal(gateShown(), true, JSON.stringify(change));
+  }
 });
 
 test("Firefox's promise-based browser.* API works the same", async () => {

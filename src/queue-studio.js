@@ -393,22 +393,29 @@
     renderBinderSheet();
   }
 
+  function hasLicenceKey(lic) {
+    return Boolean(lic && typeof lic.key === 'string' && lic.key.trim().length >= 8);
+  }
+
+  // Pro comes from a saved licence key that Gumroad verifies, never from other fields of the stored record.
+  function unlockWithSavedKey(lic) {
+    if (studioState.isPro || !hasLicenceKey(lic) || !root.CraftLeafSDK) return;
+    root.CraftLeafSDK.verifyLicense('cleanPrintPro', lic.key.trim()).then(function (vRes) {
+      if (vRes && vRes.valid) {
+        studioState.isPro = true;
+        renderAll();
+      }
+    });
+  }
+
   function initStudio() {
     var sdkUnlocked = Boolean(root.CraftLeafSDK && root.CraftLeafSDK.isUnlocked('cleanPrintPro', 'CLEANPRO'));
 
     storageGet([QUEUE_KEY, LICENSE_KEY]).then(function (data) {
-      var lic = data[LICENSE_KEY];
       studioState.isPro = Boolean(sdkUnlocked);
       studioState.clips = Array.isArray(data[QUEUE_KEY]) ? data[QUEUE_KEY] : [];
       renderAll();
-      if (!studioState.isPro && lic && typeof lic.key === 'string' && lic.key.trim().length >= 8 && root.CraftLeafSDK) {
-        root.CraftLeafSDK.verifyLicense('cleanPrintPro', lic.key.trim()).then(function (vRes) {
-          if (vRes && vRes.valid) {
-            studioState.isPro = true;
-            renderAll();
-          }
-        });
-      }
+      unlockWithSavedKey(data[LICENSE_KEY]);
     });
 
     if (api && api.storage && api.storage.onChanged) {
@@ -418,9 +425,14 @@
             studioState.clips = Array.isArray(changes[QUEUE_KEY].newValue) ? changes[QUEUE_KEY].newValue : [];
             renderAll();
           }
-          if (changes[LICENSE_KEY] && changes[LICENSE_KEY].newValue) {
-            studioState.isPro = Boolean(changes[LICENSE_KEY].newValue.unlocked);
-            renderAll();
+          if (changes[LICENSE_KEY]) {
+            if (hasLicenceKey(changes[LICENSE_KEY].newValue)) {
+              unlockWithSavedKey(changes[LICENSE_KEY].newValue);
+            } else {
+              // Reset Key, or the popup removed a key Gumroad rejected
+              studioState.isPro = false;
+              renderAll();
+            }
           }
         }
       });
