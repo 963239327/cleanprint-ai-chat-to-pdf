@@ -456,3 +456,37 @@ test('serializeParsedToMarkdown fills in a missing title, source and platform', 
     assert.match(md, /\n# CleanPrint Export\n\n\n$/);
   }
 });
+
+test('a Gemini answer is read once, with its code blocks and tables (live markup, 2026-12-07)', () => {
+  // Gemini nests <message-content> inside <model-response> and wraps code and tables in custom elements.
+  const { clip } = clipOf(openTab({ url: 'https://gemini.google.com/app/1', body: `
+    <user-query><user-query-content><div class="query-text"><p class="query-text-line">What is WAL?</p></div></user-query-content></user-query>
+    <model-response><div><response-container><h2 class="cdk-visually-hidden">Gemini said</h2><model-response-content>
+      <structured-content-container><message-content><div class="markdown markdown-main-panel">
+        <p>WAL is a journaling mode.</p>
+        <response-element class="no-md"><code-block><div class="code-block"><div class="formatted-code-block-internal-container">
+          <div class="code-block-decoration header-formatted"><span>SQL</span><div class="buttons"><gem-icon-button><button></button></gem-icon-button></div></div>
+          <pre><code data-test-id="code-content" class="code-container formatted">PRAGMA journal_mode = WAL;</code></pre>
+        </div></div></code-block></response-element>
+        <div class="horizontal-scroll-wrapper"><div class="table-block-component"><response-element class="no-md"><table-block><div class="table-block">
+          <div class="table-content"><table><thead><tr><th><span>Mode</span></th><th><span>Readers</span></th></tr></thead>
+          <tbody><tr><td><span>WAL</span></td><td><span>Concurrent</span></td></tr></tbody></table></div>
+          <div class="table-footer"><gem-icon-button><button></button></gem-icon-button></div>
+        </div></table-block></response-element></div></div>
+      </div></message-content></structured-content-container>
+    </model-response-content></response-container></div></model-response>` }));
+  assert.deepEqual(clip.blocks.map((b) => [b.role, b.speaker, b.blocks.map((x) => x.type)]), [
+    ['user', 'You', ['paragraph']],
+    ['assistant', 'Gemini', ['paragraph', 'code', 'table']],
+  ]);
+  const [, code, table] = clip.blocks[1].blocks;
+  assert.deepEqual(code, { type: 'code', lang: 'sql', text: 'PRAGMA journal_mode = WAL;' });
+  assert.deepEqual(table.rows, [{ header: true, cells: ['Mode', 'Readers'] }, { header: false, cells: ['WAL', 'Concurrent'] }]);
+});
+
+test('a prompt wrapper keeps the user role when a nested answer selector matches inside it', () => {
+  const { clip } = clipOf(openTab({ url: 'https://chat.deepseek.com/a/2', body: `
+    <div class="ds-chat-message ds-chat-message--user"><div class="ds-markdown">Translate hello</div></div>
+    <div class="ds-chat-message"><div class="ds-markdown">你好</div></div>` }));
+  assert.deepEqual(clip.blocks.map((b) => `${b.role}:${b.blocks[0].text}`), ['user:Translate hello', 'assistant:你好']);
+});

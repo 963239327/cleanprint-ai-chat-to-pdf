@@ -112,6 +112,14 @@ test('AI chats are printed as numbered prompt and response cards', () => {
   assert.deepEqual(tab.texts('.cp-qa-assistant .cp-code-lang'), ['SQL']);
 });
 
+test('a Gemini answer nested in <model-response> is printed as one response card', () => {
+  const tab = openTab({ url: 'https://gemini.google.com/app/1', body: `
+    <user-query><p>What is WAL?</p></user-query>
+    <model-response><message-content><p>WAL is a journaling mode.</p></message-content></model-response>` });
+  tab.studio.activate({}, true);
+  assert.deepEqual(tab.texts('.cp-qa-badge'), ['PROMPT #1 · You', 'RESPONSE #2 · Gemini']);
+});
+
 test('the toolbar toggles low-ink and images and steps the font size within 10–17 pt', () => {
   const tab = openTab();
   tab.studio.activate({ fontSize: 16 }, false);

@@ -238,6 +238,8 @@
     return rows;
   }
 
+  var BLOCK_DESCENDANTS = 'p, div, section, article, pre, table, ul, ol, blockquote, h1, h2, h3, h4, h5, h6, figure, hr';
+
   function extractBlocksFromContainer(container) {
     var blocks = [];
     if (!container) return blocks;
@@ -334,6 +336,9 @@
         var ct = ch.tagName ? ch.tagName.toLowerCase() : '';
         if (/^(p|div|section|article|main|pre|table|ul|ol|blockquote|h[1-6]|figure|hr)$/.test(ct)) {
           hasBlockChildren = true;
+        } else if (ct.indexOf('-') !== -1 && ch.querySelector(BLOCK_DESCENDANTS)) {
+          // Custom elements such as Gemini's <response-element><code-block> wrap code blocks and tables: walk into them.
+          hasBlockChildren = true;
         }
       });
 
@@ -411,11 +416,23 @@
       '[data-testid="user-message"], .font-claude-message, [data-content="user-message"], [data-content="ai-message"], user-query, model-response, message-content, .copilot-chat-message, .ds-markdown, [class*="ds-chat-message" i], [data-testid*="query" i], [data-testid*="answer" i]'
     );
     if (combinedTurnNodes.length >= 1) {
-      Array.prototype.forEach.call(combinedTurnNodes, function (node) {
+      var turnNodeList = Array.prototype.slice.call(combinedTurnNodes);
+      var isUserTurnNode = function (node) {
         /* node:coverage ignore next */ // defensive: an element always has a tag name
         var testId = (node.getAttribute('data-testid') || node.getAttribute('data-content') || node.tagName || '').toLowerCase();
         var cls = String(node.className || '').toLowerCase();
-        var isUser = testId.indexOf('user') !== -1 || testId.indexOf('query') !== -1 || cls.indexOf('user') !== -1 || cls.indexOf('query') !== -1;
+        return testId.indexOf('user') !== -1 || testId.indexOf('query') !== -1 || cls.indexOf('user') !== -1 || cls.indexOf('query') !== -1;
+      };
+      turnNodeList.forEach(function (node) {
+        // Gemini nests <message-content> inside <model-response>: keep only the innermost match, so a turn is read once,
+        // and let an enclosing prompt wrapper still mark it as the user's.
+        var hasInnerTurn = turnNodeList.some(function (other) {
+          return other !== node && node.contains(other);
+        });
+        if (hasInnerTurn) return;
+        var isUser = turnNodeList.some(function (other) {
+          return other.contains(node) && isUserTurnNode(other);
+        });
         var turnBlocks = extractBlocksFromContainer(node);
         if (!turnBlocks.length) {
           var txt = (node.textContent || '').trim();
