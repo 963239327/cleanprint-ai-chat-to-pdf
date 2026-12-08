@@ -6,8 +6,8 @@ Copy re-read against the code at `v1.1.2` (2026-12-07). Package: `npm run pack` 
 
 | Store | Id | Version | Status |
 | --- | --- | --- | --- |
-| Firefox AMO | `cleanprint-ai-chat-to-pdf` | 1.0.0 live | 1.1.2: see below |
-| Microsoft Edge Add-ons | Product ID `a77ccfdc-bce3-4231-9a3b-09fe4b27c6ec` · Store ID `0RDCKDRKNLTC` | — | 1.1.2: see below (draft since 2026-11-14, never submitted before) |
+| Firefox AMO | `cleanprint-ai-chat-to-pdf` | 1.0.0 live | 1.1.2 submitted 2026-12-07 (version id 6824422, awaiting review) |
+| Microsoft Edge Add-ons | Product ID `a77ccfdc-bce3-4231-9a3b-09fe4b27c6ec` · Store ID `0RDCKDRKNLTC` · CRX `niahhcohdbfbndndfabaffkojngfldag` | — | 1.1.2 in review since 2026-12-07 ("7 business days") |
 | Chrome Web Store | — (new item) | — | Package and listing ready; the first upload needs one owner sign-in (#6) |
 
 Link a store from the README only once its listing answers HTTP 200.
@@ -20,7 +20,7 @@ Link a store from the README only once its listing answers HTTP 200.
 - **Keywords (Edge, max 7):** `print`, `pdf`, `chatgpt pdf`, `clean print`, `reader view`, `ai chat export`, `markdown export`
 - **Homepage / support:** `https://963239327.github.io/craftleaf-studio/extensions/cleanprint/` · `…/cleanprint/#support`
 - **Privacy policy:** `https://963239327.github.io/craftleaf-studio/extensions/cleanprint/#privacy`
-- **Images:** `assets/promo_1_ai_chat_to_pdf.png`, `assets/promo_2_low_ink_before_after.png`, `assets/promo_3_multi_tab_pro_queue.png` (1280×800); Edge 300×300 logo and Chrome 440×280 small tile: see #6.
+- **Images:** `assets/promo_1_ai_chat_to_pdf.png`, `assets/promo_2_low_ink_before_after.png`, `assets/promo_3_multi_tab_pro_queue.png` (1280×800); `assets/store/small-promo-440x280.png` (Chrome small tile); `assets/store/edge-logo-300x300.png` (Edge logo).
 - **Chrome distribution:** Non-Trader, the 30 EEA countries excluded — the same choice as RedacStep (`redacstep/docs/STORE_LISTING.md`), recorded here (#6).
 
 ### Description
@@ -75,3 +75,4 @@ Permissions
 ## Submission log
 
 - 2026-11-14: AMO 1.0.0 listed (public). Edge draft created; Publish was locked pending identity verification.
+- 2026-12-07 PT: 1.1.2 released on GitHub (`v1.1.2`, 675d8cc). AMO: 1.1.2 uploaded by API v5 (listed, awaiting review). Edge: draft package by API v1.1, then Partner Center → Publish with the certification notes above → "In review" (#5). The Edge listing copy is the 2026-11-14 text; it says 10–16 pt (the code allows 10–17 pt) and omits Markdown export — replace it with the description above at the next update.
