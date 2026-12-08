@@ -1,0 +1,77 @@
+# CleanPrint — store listings (Edge Add-ons, Chrome Web Store, Firefox AMO)
+
+Copy re-read against the code at `v1.1.2` (2026-12-07). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests and the code first, and `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium.
+
+## Status
+
+| Store | Id | Version | Status |
+| --- | --- | --- | --- |
+| Firefox AMO | `cleanprint-ai-chat-to-pdf` | 1.0.0 live | 1.1.2: see below |
+| Microsoft Edge Add-ons | Product ID `a77ccfdc-bce3-4231-9a3b-09fe4b27c6ec` · Store ID `0RDCKDRKNLTC` | — | 1.1.2: see below (draft since 2026-11-14, never submitted before) |
+| Chrome Web Store | — (new item) | — | Package and listing ready; the first upload needs one owner sign-in (#6) |
+
+Link a store from the README only once its listing answers HTTP 200.
+
+## Listing
+
+- **Title (≤ 75):** `CleanPrint & AI-Chat to PDF Studio` (34)
+- **Summary (≤ 132, = `manifest.description`):** `Export ChatGPT, Claude, DeepSeek, Perplexity & Gemini chats to crisp vector PDFs & Obsidian Markdown. 100% local, zero tracking.` (128)
+- **Category:** Productivity (Edge: Productivity; Chrome: Productivity → Tools)
+- **Keywords (Edge, max 7):** `print`, `pdf`, `chatgpt pdf`, `clean print`, `reader view`, `ai chat export`, `markdown export`
+- **Homepage / support:** `https://963239327.github.io/craftleaf-studio/extensions/cleanprint/` · `…/cleanprint/#support`
+- **Privacy policy:** `https://963239327.github.io/craftleaf-studio/extensions/cleanprint/#privacy`
+- **Images:** `assets/promo_1_ai_chat_to_pdf.png`, `assets/promo_2_low_ink_before_after.png`, `assets/promo_3_multi_tab_pro_queue.png` (1280×800); Edge 300×300 logo and Chrome 440×280 small tile: see #6.
+- **Chrome distribution:** Non-Trader, the 30 EEA countries excluded — the same choice as RedacStep (`redacstep/docs/STORE_LISTING.md`), recorded here (#6).
+
+### Description
+
+```text
+Print or save any web article or AI chat as a clean, selectable vector PDF, or export it as Markdown, entirely inside your browser.
+
+FREE
+• Purify Article / AI Chat: removes navigation bars, sidebars, ads, cookie banners and floating widgets, and keeps headings, lists, tables, code blocks, quotes and images.
+• AI chats as numbered prompt and response cards for ChatGPT, Claude, Microsoft Copilot, Gemini, DeepSeek and Perplexity.
+• Code blocks wrap instead of being cut off at the page edge, with a language badge; tables and code avoid page breaks.
+• Eco Low-Ink mode replaces dark backgrounds and code fills with thin borders.
+• Font size from 10 to 17 pt, a Hide Images switch, and Print / Save as PDF with the browser's own vector PDF engine.
+• Export .md: Markdown with front matter (title, source, platform, date) for Obsidian, Notion or Logseq.
+
+PRO ($5.99 one-time lifetime key from Gumroad)
+• Multi-tab print queue: clip whole pages, AI chats or selections from several tabs and print them as one binder with a clickable table of contents.
+• Four extra binder themes: Academic Serif, Minimalist Swiss Grid, Compact Two-Column Study Sheet, 2-Up Landscape Booklet.
+• Removes the browser's URL and date header/footer from queue prints.
+
+PRIVACY
+• Pages are processed locally; nothing you clip or print leaves your device.
+• No analytics, no ads, no tracking. Settings, queued clips and your licence key are kept in the browser's local extension storage.
+• The only network request is the licence check you start when you enter a Pro key (Gumroad's /v2/licenses/verify), repeated when an extension page opens to confirm the key is still valid.
+• Permissions: activeTab, scripting and storage only — no access to your sites until you click the extension.
+```
+
+### Single purpose
+
+> CleanPrint formats the page or AI chat in the active tab, when the user clicks it, into a clean print layout for printing, saving as PDF or exporting as Markdown.
+
+### Notes for certification / reviewers
+
+```text
+CleanPrint v1.1.2 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
+
+Test steps
+1. Open any article or a ChatGPT / Claude / Gemini chat, click the CleanPrint toolbar icon, then "Purify Article / AI Chat". The page is replaced by a clean reader with a toolbar (Low-Ink, Images, font size, Print, Export .md, Exit Reader).
+2. "Print / Save PDF" opens the browser's print dialog.
+3. Pro: open Queue Studio from the popup and click "+ Sample Pack" to see a multi-article binder with a table of contents without a licence key.
+
+Network
+- Free features make no network requests.
+- The only request is POST https://api.gumroad.com/v2/licenses/verify, sent when the user enters a Pro licence key and again when an extension page opens while a key is saved, to confirm it is still valid (refunded or charged-back purchases are rejected). No analytics.
+
+Permissions
+- activeTab: access to the current tab only after the user clicks the extension, to read the page they want to print.
+- scripting: injects purifier.js into that tab on the click to build the reader view.
+- storage: saves print settings, queued clips and the licence key locally.
+```
+
+## Submission log
+
+- 2026-11-14: AMO 1.0.0 listed (public). Edge draft created; Publish was locked pending identity verification.

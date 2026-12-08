@@ -2,12 +2,12 @@
 
 <img src="./assets/icon_128x128.png" alt="CleanPrint & AI-Chat to PDF Studio Logo" width="88" />
 
-# CleanPrint — Export ChatGPT, Claude, DeepSeek, Perplexity & Gemini to Clean Vector PDF & Markdown (`v1.1.1`)
+# CleanPrint — Export ChatGPT, Claude, DeepSeek, Perplexity & Gemini to Clean Vector PDF & Markdown (`v1.1.2`)
 
 **Export ChatGPT, Claude, DeepSeek, Perplexity & Gemini conversations to crisp vector PDFs (without cut-off code blocks) OR 1-click Obsidian/Notion Markdown (`.md`), using a 100% local dark-mode ink-saver browser extension.**
 
 [![Install on Mozilla Firefox Add-ons](https://img.shields.io/badge/Firefox_Add--ons-Official_AMO_Listing-FF7139?style=for-the-badge&logo=firefoxbrowser&logoColor=white)](https://addons.mozilla.org/en-US/firefox/addon/cleanprint-ai-chat-to-pdf/)
-[![Download Chrome / Edge / Brave ZIP](https://img.shields.io/badge/Chrome_%2F_Edge_%2F_Brave-Download_v1.1.1_.ZIP-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.1/cleanprint-studio-edge-chromium-v1.1.1.zip)
+[![Download Chrome / Edge / Brave ZIP](https://img.shields.io/badge/Chrome_%2F_Edge_%2F_Brave-Download_v1.1.2_.ZIP-2563eb?style=for-the-badge&logo=googlechrome&logoColor=white)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.2/cleanprint-studio-edge-chromium-v1.1.2.zip)
 [![Interactive Web Preview](https://img.shields.io/badge/Interactive_Preview-Try_In_Browser-10b981?style=for-the-badge&logo=safari&logoColor=white)](https://963239327.github.io/craftleaf-studio/extensions/cleanprint/)
 [![CleanPrint Pro Lifetime](https://img.shields.io/badge/CleanPrint_Pro-%245.99_Lifetime_Key-f59e0b?style=for-the-badge)](https://stardustdemo.gumroad.com/l/cleanprint-pro)
 
@@ -16,7 +16,7 @@
 ![Zero innerHTML](https://img.shields.io/badge/CSP_Safe-Zero_innerHTML-0d9488)
 ![License MIT](https://img.shields.io/badge/License-MIT-brightgreen)
 
-[**Direct v1.1.1 Release →**](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.1) · [**Chrome / Edge / Brave `.zip` →**](#option-2-install-on-chrome-microsoft-edge-brave--arc-v110) · [**Interactive Web Preview →**](https://963239327.github.io/craftleaf-studio/extensions/cleanprint/) · [**CleanPrint Pro ($5.99) →**](#free-vs-cleanprint-pro-comparison)
+[**Direct v1.1.2 Release →**](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.2) · [**Chrome / Edge / Brave `.zip` →**](#option-2-install-on-chrome-microsoft-edge-brave--arc-v112) · [**Interactive Web Preview →**](https://963239327.github.io/craftleaf-studio/extensions/cleanprint/) · [**CleanPrint Pro ($5.99) →**](#free-vs-cleanprint-pro-comparison)
 
 </div>
 
@@ -33,7 +33,7 @@ Anyone who has tried to **export ChatGPT to PDF without cut off code blocks** or
 **CleanPrint & AI-Chat to PDF Studio fixes all three locally in `<50ms`—with zero cloud servers, zero external libraries, and zero telemetry:**
 - Parses ChatGPT, Claude, Microsoft Copilot, Gemini, DeepSeek, Perplexity, GitHub READMEs, MDN, and technical blogs into a clean, print-engineered AST.
 - Wraps multi-line code blocks and wide Markdown tables (`white-space: pre-wrap; word-break: break-word; break-inside: avoid`) so **zero lines are ever cut off**.
-- Includes a 1-click **Eco Low-Ink Mode** (a purpose-built **dark mode ink saver browser extension** stylesheet) that strips heavy dark fills down to crisp `#0f172a` hairline borders—saving up to **70% ink/toner** while keeping selectable vector text.
+- Includes a 1-click **Eco Low-Ink Mode** (a purpose-built **dark mode ink saver browser extension** stylesheet) that strips heavy dark fills down to crisp `#0f172a` hairline borders—saving up to **65% ink/toner** while keeping selectable vector text.
 
 <p align="center">
   <img src="./assets/promo_1_ai_chat_to_pdf.png" alt="Export ChatGPT and Claude conversation to clean vector PDF without cut off code blocks" width="900" />
@@ -58,15 +58,15 @@ Anyone who has tried to **export ChatGPT to PDF without cut off code blocks** or
 
 ## Installation
 
-### Option 1: Mozilla Firefox (Official Add-on `v1.0.0` Free Core · `v1.1.1` Pro on GitHub Release)
-Install the signed Free Core directly from Mozilla Add-ons:
+### Option 1: Mozilla Firefox (Official Add-on)
+Install the signed add-on directly from Mozilla Add-ons:
 👉 **[CleanPrint & AI-Chat to PDF Studio on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/cleanprint-ai-chat-to-pdf/)**
 
-*(Gumroad Pro buyers: while Mozilla AMO reviews `v1.1.1`, use [`cleanprint-studio-firefox-amo-v1.1.1.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.1/cleanprint-studio-firefox-amo-v1.1.1.zip) from [Releases (`v1.1.1`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.1) or your Gumroad buyer ZIP).*
+*(AMO serves `v1.0.0` until Mozilla approves `v1.1.2`, which adds Markdown export, licence and Gemini fixes. To use `v1.1.2` now, install [`cleanprint-studio-firefox-amo-v1.1.2.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.2/cleanprint-studio-firefox-amo-v1.1.2.zip) from [Releases (`v1.1.2`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.2) or your Gumroad buyer ZIP. Edge Add-ons and Chrome Web Store listings are in review; until they are live, use Option 2 on Chromium browsers.)*
 
-### Option 2: Install on Chrome, Microsoft Edge, Brave & Arc (`v1.1.1`)
+### Option 2: Install on Chrome, Microsoft Edge, Brave & Arc (`v1.1.2`)
 Load the unpacked Manifest V3 release in 20 seconds:
-1. Download **[`cleanprint-studio-edge-chromium-v1.1.1.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.1/cleanprint-studio-edge-chromium-v1.1.1.zip)** from [GitHub Releases (`v1.1.1`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.1) and unzip it to a local folder (or clone this repo and select the `./src` directory).
+1. Download **[`cleanprint-studio-edge-chromium-v1.1.2.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.2/cleanprint-studio-edge-chromium-v1.1.2.zip)** from [GitHub Releases (`v1.1.2`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.2) and unzip it to a local folder (or clone this repo and select the `./src` directory).
 2. Open your extensions management page:
    - **Chrome**: `chrome://extensions`
    - **Microsoft Edge**: `edge://extensions`

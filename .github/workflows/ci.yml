@@ -19,3 +19,5 @@ jobs:
       - run: npm ci
       - name: Unit tests and 100 % coverage gate
         run: node scripts/unit-coverage.mjs --check
+      - name: Store package audit and zips
+        run: node scripts/pack.mjs
