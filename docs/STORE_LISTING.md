@@ -1,6 +1,6 @@
 # CleanPrint — store listings (Edge Add-ons, Chrome Web Store, Firefox AMO)
 
-Copy re-read against the code at `v1.1.2` (2026-12-07). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests and the code first, and `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium.
+Copy re-read against the code at `v1.1.3` (2026-12-07). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests and the code first, and `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium.
 
 ## Status
 
@@ -8,14 +8,15 @@ Copy re-read against the code at `v1.1.2` (2026-12-07). Package: `npm run pack` 
 | --- | --- | --- | --- |
 | Firefox AMO | `cleanprint-ai-chat-to-pdf` | 1.0.0 live | 1.1.2 submitted 2026-12-07 (version id 6824422, awaiting review) |
 | Microsoft Edge Add-ons | Product ID `a77ccfdc-bce3-4231-9a3b-09fe4b27c6ec` · Store ID `0RDCKDRKNLTC` · CRX `niahhcohdbfbndndfabaffkojngfldag` | — | 1.1.2 in review since 2026-12-07 ("7 business days") |
-| Chrome Web Store | Item `hhddimollfaefjikonpjepfbnnoomejb` | — | 1.1.2 pending review since 2026-12-07 PT, publishes on approval (#6) |
+| Chrome Web Store | Item `hhddimollfaefjikonpjepfbnnoomejb` | — | 1.1.3 pending review since 2026-12-07 PT, publishes on approval (1.1.2 rejected for keyword spam, see the log) (#6) |
 
 Link a store from the README only once its listing answers HTTP 200.
 
 ## Listing
 
 - **Title (≤ 75):** `CleanPrint & AI-Chat to PDF Studio` (34)
-- **Summary (≤ 132, = `manifest.description`):** `Export ChatGPT, Claude, DeepSeek, Perplexity & Gemini chats to crisp vector PDFs & Obsidian Markdown. 100% local, zero tracking.` (128)
+- **Summary (≤ 132, = `manifest.description`):** `Print or save web articles and AI chats as clean vector PDFs or Markdown. Strips clutter, saves ink. 100% local, zero tracking.` (127)
+- **No lists of sites or brands** in the summary or the description: the Chrome Web Store rejected 1.1.2 for keyword spam (Yellow Argon) over the list of six AI chat sites. Say "AI chats" or "AI chat sites"; a single brand only inside a real sentence.
 - **Category:** Productivity (Edge: Productivity; Chrome: Productivity → Tools)
 - **Keywords (Edge, max 7):** `print`, `pdf`, `chatgpt pdf`, `clean print`, `reader view`, `ai chat export`, `markdown export`
 - **Homepage / support:** `https://963239327.github.io/craftleaf-studio/extensions/cleanprint/` · `…/cleanprint/#support`
@@ -30,11 +31,11 @@ Print or save any web article or AI chat as a clean, selectable vector PDF, or e
 
 FREE
 • Purify Article / AI Chat: removes navigation bars, sidebars, ads, cookie banners and floating widgets, and keeps headings, lists, tables, code blocks, quotes and images.
-• AI chats as numbered prompt and response cards for ChatGPT, Claude, Microsoft Copilot, Gemini, DeepSeek and Perplexity.
+• AI chats become numbered prompt and response cards, on the common AI chat sites.
 • Code blocks wrap instead of being cut off at the page edge, with a language badge; tables and code avoid page breaks.
 • Eco Low-Ink mode replaces dark backgrounds and code fills with thin borders.
 • Font size from 10 to 17 pt, a Hide Images switch, and Print / Save as PDF with the browser's own vector PDF engine.
-• Export .md: Markdown with front matter (title, source, platform, date) for Obsidian, Notion or Logseq.
+• Export .md: Markdown with front matter (title, source, platform, date) for your notes app.
 
 PRO ($5.99 one-time lifetime key from Gumroad)
 • Multi-tab print queue: clip whole pages, AI chats or selections from several tabs and print them as one binder with a clickable table of contents.
@@ -55,7 +56,7 @@ PRIVACY
 ### Notes for certification / reviewers
 
 ```text
-CleanPrint v1.1.2 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
+CleanPrint v1.1.3 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
 
 Test steps
 1. Open any article or a ChatGPT / Claude / Gemini chat, click the CleanPrint toolbar icon, then "Purify Article / AI Chat". The page is replaced by a clean reader with a toolbar (Low-Ink, Images, font size, Print, Export .md, Exit Reader).
@@ -77,3 +78,4 @@ Permissions
 - 2026-11-14: AMO 1.0.0 listed (public). Edge draft created; Publish was locked pending identity verification.
 - 2026-12-07 PT: 1.1.2 released on GitHub (`v1.1.2`, 675d8cc). AMO: 1.1.2 uploaded by API v5 (listed, awaiting review). Edge: draft package by API v1.1, then Partner Center → Publish with the certification notes above → "In review" (#5). The Edge listing copy is the 2026-11-14 text; it says 10–16 pt (the code allows 10–17 pt) and omits Markdown export — replace it with the description above at the next update.
 - 2026-12-07 PT: Chrome Web Store item `hhddimollfaefjikonpjepfbnnoomejb` created in the developer dashboard with the 1.1.2 zip (the first version cannot go through the API); the isolated browser's Google sign-in was still valid, so the owner did not have to sign in. Listing as above (category Tools, language English, 3 screenshots flattened to 24-bit PNG because the dashboard rejects alpha, the 440×280 tile, homepage and support URLs); privacy tab: single purpose and the three permission reasons above, no user data collected, the three certifications, the privacy URL; distribution: free, public, the 30 EEA countries excluded (as RedacStep); test notes: the steps above in 437 characters. Submitted with "publish automatically after review"; API v2 `:fetchStatus` → `PENDING_REVIEW` 1.1.2. Later versions go through API v2 (`cwsAccessToken()`).
+- 2026-12-07 PT: Chrome rejected 1.1.2 — Yellow Argon, "excessive keywords in the description", citing "ChatGPT, Claude, Microsoft Copilot, Gemini, DeepSeek and Perplexity". The description above replaced the two brand lists in the dashboard; 1.1.3 changes only `manifest.description` (the summary listed five sites too, and Google's examples name "a long list of the different sites on which the extension works"). The resubmitted draft was cancelled through API v2, 1.1.3 uploaded and submitted with `:publish`. Edge and AMO keep 1.1.2 in review; give them this copy and 1.1.3 at their next update.
