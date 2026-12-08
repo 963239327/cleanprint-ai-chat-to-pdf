@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Audit src/ for store rules and pack the store zips into dist/:
+ * Audit src/ for store rules, check the release links in README.md and docs/, and pack the store zips into dist/:
  *   cleanprint-studio-edge-chromium-v<version>.zip  (Chrome Web Store, Edge Add-ons; src/manifest.json)
  *   cleanprint-studio-firefox-amo-v<version>.zip    (Firefox AMO; manifest.firefox.json as manifest.json)
  * Tooling, not product code (D-018): no unit coverage.
@@ -70,6 +70,22 @@ for (const full of files) {
 }
 if (!/GUMROAD_VERIFY_URL = 'https:\/\/api\.gumroad\.com\/v2\/licenses\/verify'/.test(read(path.join(SRC, 'vendor/monetization-sdk.js')))) {
   fail('src/vendor/monetization-sdk.js: the licence check must go to https://api.gumroad.com/v2/licenses/verify');
+}
+
+// Release links (#8, Studio HQ L-0105): a versioned file under releases/latest/download 404s at the next
+// release, and README's hand-written tag links must name the version being packed.
+const RELEASE_LINK = /github\.com\/963239327\/cleanprint-ai-chat-to-pdf\/releases\/(latest\/download|download\/v([^/\s)"'`]+)|tag\/v([^/\s)"'`#]+))(?:\/([^\s)"'`#?]+))?/g;
+const docs = ['README.md', ...fs.readdirSync(path.join(ROOT, 'docs')).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`)];
+for (const rel of docs) {
+  for (const m of read(path.join(ROOT, rel)).matchAll(RELEASE_LINK)) {
+    const [url, kind, downloadTag, tag, file = ''] = m;
+    if (kind === 'latest/download' && /\d+\.\d+/.test(file)) fail(`${rel}: ${url} names a version under latest/download; link /releases/latest or a version-free asset`);
+    if (rel !== 'README.md') continue;
+    const linked = downloadTag || tag;
+    if (linked && linked !== chromium.version) fail(`${rel}: ${url} links v${linked}, but the manifests are ${chromium.version}`);
+    const fileVersion = file.match(/-v(\d+\.\d+\.\d+)\.zip$/)?.[1];
+    if (fileVersion && fileVersion !== chromium.version) fail(`${rel}: ${url} downloads v${fileVersion}, but the manifests are ${chromium.version}`);
+  }
 }
 
 if (problems.length) {
