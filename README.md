@@ -62,7 +62,7 @@ Anyone who has tried to **export ChatGPT to PDF without cut off code blocks** or
 Install the signed add-on directly from Mozilla Add-ons:
 👉 **[CleanPrint & AI-Chat to PDF Studio on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/cleanprint-ai-chat-to-pdf/)**
 
-*(AMO serves `v1.0.0` until Mozilla approves `v1.1.2`, which adds Markdown export, licence and Gemini fixes. To use `v1.1.3` now, install [`cleanprint-studio-firefox-amo-v1.1.3.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.3/cleanprint-studio-firefox-amo-v1.1.3.zip) from [Releases (`v1.1.3`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.3) or your Gumroad buyer ZIP. Edge Add-ons and Chrome Web Store listings are in review; until they are live, use Option 2 on Chromium browsers.)*
+*(AMO serves `v1.1.2` (Markdown export, licence and Gemini fixes; approved 2026-12-07). `v1.1.3` changes only the store summary; to install a file instead, use [`cleanprint-studio-firefox-amo-v1.1.3.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.3/cleanprint-studio-firefox-amo-v1.1.3.zip) from [Releases (`v1.1.3`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.3) or your Gumroad buyer ZIP. Edge Add-ons and Chrome Web Store listings are in review; until they are live, use Option 2 on Chromium browsers.)*
 
 ### Option 2: Install on Chrome, Microsoft Edge, Brave & Arc (`v1.1.3`)
 Load the unpacked Manifest V3 release in 20 seconds:
