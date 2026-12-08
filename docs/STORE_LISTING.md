@@ -8,7 +8,7 @@ Copy re-read against the code at `v1.1.2` (2026-12-07). Package: `npm run pack` 
 | --- | --- | --- | --- |
 | Firefox AMO | `cleanprint-ai-chat-to-pdf` | 1.0.0 live | 1.1.2 submitted 2026-12-07 (version id 6824422, awaiting review) |
 | Microsoft Edge Add-ons | Product ID `a77ccfdc-bce3-4231-9a3b-09fe4b27c6ec` · Store ID `0RDCKDRKNLTC` · CRX `niahhcohdbfbndndfabaffkojngfldag` | — | 1.1.2 in review since 2026-12-07 ("7 business days") |
-| Chrome Web Store | — (new item) | — | Package and listing ready; the first upload needs one owner sign-in (#6) |
+| Chrome Web Store | Item `hhddimollfaefjikonpjepfbnnoomejb` | — | 1.1.2 pending review since 2026-12-07 PT, publishes on approval (#6) |
 
 Link a store from the README only once its listing answers HTTP 200.
 
@@ -76,3 +76,4 @@ Permissions
 
 - 2026-11-14: AMO 1.0.0 listed (public). Edge draft created; Publish was locked pending identity verification.
 - 2026-12-07 PT: 1.1.2 released on GitHub (`v1.1.2`, 675d8cc). AMO: 1.1.2 uploaded by API v5 (listed, awaiting review). Edge: draft package by API v1.1, then Partner Center → Publish with the certification notes above → "In review" (#5). The Edge listing copy is the 2026-11-14 text; it says 10–16 pt (the code allows 10–17 pt) and omits Markdown export — replace it with the description above at the next update.
+- 2026-12-07 PT: Chrome Web Store item `hhddimollfaefjikonpjepfbnnoomejb` created in the developer dashboard with the 1.1.2 zip (the first version cannot go through the API); the isolated browser's Google sign-in was still valid, so the owner did not have to sign in. Listing as above (category Tools, language English, 3 screenshots flattened to 24-bit PNG because the dashboard rejects alpha, the 440×280 tile, homepage and support URLs); privacy tab: single purpose and the three permission reasons above, no user data collected, the three certifications, the privacy URL; distribution: free, public, the 30 EEA countries excluded (as RedacStep); test notes: the steps above in 437 characters. Submitted with "publish automatically after review"; API v2 `:fetchStatus` → `PENDING_REVIEW` 1.1.2. Later versions go through API v2 (`cwsAccessToken()`).
