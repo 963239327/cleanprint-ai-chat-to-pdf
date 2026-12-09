@@ -1,15 +1,16 @@
 <!--
 少数派 Matrix 稿件（cleanprint#10）。
-- 标题：Cmd + P 只打出一页？把 AI 长对话存成干净的 PDF 和 Markdown
+- 标题（少数派限 32 字）：Cmd+P 只打出一页？把 AI 长对话存成干净的 PDF
 - 利益相关声明：作者与文中产品有直接的利益相关（开发者、自家产品等）
-- 标签：效率工具、浏览器扩展、人工智能
+- 标签：效率工具、浏览器、人工智能
+- 已发布：https://sspai.com/post/120303（2026-12-09 PT 提交，新作者前 3 篇须经少数派人工审核后公开）
 - 配图：docs/promo/sspai/ 下的 01、02、03、05 四张 PNG（由 make-screenshots.mjs 在静音无头 Chromium 里生成，运行的是仓库里真实的 src/purifier.js）
 - 题图：03-cleanprint-reader.png
 - 链接统一带 ?utm_source=sspai&utm_medium=article&utm_campaign=cleanprint-sspai-1，只放在文末
 - 截图里的对话是为截图准备的示例页面，正文已说明
 -->
 
-# Cmd + P 只打出一页？把 AI 长对话存成干净的 PDF 和 Markdown
+# Cmd+P 只打出一页？把 AI 长对话存成干净的 PDF
 
 和 AI 来回聊了几十轮，最后总想把结果留下来：发给同事看，存进笔记，或者打印出来对着改。可聊天网页直接按 Cmd + P，打出来的往往不是你想要的东西。
 

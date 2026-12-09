@@ -74,6 +74,10 @@ Permissions
 - storage: saves print settings, queued clips and the licence key locally.
 ```
 
+## Promotion
+
+- 2026-12-09 PT: 少数派 (Sspai) Matrix article 「Cmd+P 只打出一页？把 AI 长对话存成干净的 PDF」 — https://sspai.com/post/120303 (#10). Source: `docs/promo/sspai-cleanprint.md`. Posted as iCodeWoods with the 利益相关声明 (developer) and tags 效率工具 / 浏览器 / 人工智能; store links carry `utm_source=sspai&utm_medium=article&utm_campaign=cleanprint-sspai-1`. Sspai holds a new author's first 3 posts for manual review, so the page is not public until that review passes.
+
 ## Submission log
 
 - 2026-11-14: AMO 1.0.0 listed (public). Edge draft created; Publish was locked pending identity verification.
