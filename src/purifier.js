@@ -1098,6 +1098,11 @@
     return out.join('\n\n');
   }
 
+  function generatorName() {
+    var manifest = (api && api.runtime.getManifest && api.runtime.getManifest()) || {};
+    return 'CleanPrint Studio' + (manifest.version ? ' v' + manifest.version : '');
+  }
+
   function serializeParsedToMarkdown(parsed) {
     var dateIso = new Date().toISOString();
     var safeTitle = String((parsed && parsed.title) || 'CleanPrint Export').replace(/"/g, '\\"');
@@ -1107,7 +1112,7 @@
       'source: "' + String((parsed && parsed.url) || '') + '"',
       'platform: "' + String((parsed && parsed.platform) || 'Web') + '"',
       'exported_at: "' + dateIso + '"',
-      'generator: "CleanPrint Studio v1.1.0"',
+      'generator: "' + generatorName() + '"',
       '---',
       '',
       '# ' + ((parsed && parsed.title) || 'CleanPrint Export'),

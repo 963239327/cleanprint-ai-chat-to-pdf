@@ -2,6 +2,7 @@
 // selections and Markdown. The reader overlay and toolbar are in purifier-reader.test.mjs.
 import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createPage, FIXED_NOW, closePages } from './helpers/dom.mjs';
 import { plain } from './helpers/extension-api.mjs';
 import { ARTICLE, CHATGPT } from './helpers/fixtures.mjs';
@@ -10,9 +11,10 @@ const pages = [];
 afterEach(() => closePages(pages));
 
 /** A browser tab showing `body` at `url`, with purifier.js injected the way the popup injects it. */
-function openTab({ url = 'https://blog.example/post', body = '', title } = {}) {
+function openTab({ url = 'https://blog.example/post', body = '', title, chrome } = {}) {
   const page = createPage({ url, body, title });
   pages.push(page);
+  if (chrome) page.window.chrome = chrome;
   page.load('purifier.js');
   return Object.assign(page, { studio: page.window.__CleanPrintStudio });
 }
@@ -378,6 +380,14 @@ test('word counts treat each CJK character as a word, and count lists and tables
   assert.equal(clip.wordCount, 4 + 3 + 3 + 3);
 });
 
+test('the Markdown front matter names the version of the extension that wrote it (#14)', () => {
+  const { version } = JSON.parse(readFileSync(new URL('../src/manifest.json', import.meta.url), 'utf8'));
+  const generator = (chrome) => openTab({ chrome }).studio.serializeParsedToMarkdown({ title: 'T', blocks: [] }).split('\n').find((l) => l.startsWith('generator:'));
+  assert.equal(generator({ runtime: { getManifest: () => ({ version }) } }), `generator: "CleanPrint Studio v${version}"`);
+  assert.equal(generator({ runtime: {} }), 'generator: "CleanPrint Studio"');
+  assert.equal(generator({ runtime: { getManifest: () => null } }), 'generator: "CleanPrint Studio"');
+});
+
 test('serializeParsedToMarkdown writes front matter and every block type', () => {
   const { serializeParsedToMarkdown } = openTab().studio;
   const md = serializeParsedToMarkdown({
@@ -410,7 +420,7 @@ test('serializeParsedToMarkdown writes front matter and every block type', () =>
     'source: "https://blog.example/post"',
     'platform: "ChatGPT"',
     'exported_at: "2026-12-06T12:30:00.000Z"',
-    'generator: "CleanPrint Studio v1.1.0"',
+    'generator: "CleanPrint Studio"',
     '---',
     '',
     '# Notes "quoted"',
