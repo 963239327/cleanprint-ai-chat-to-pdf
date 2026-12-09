@@ -64,6 +64,19 @@ test('activate draws the reader over the page and reports its status', () => {
   assert.deepEqual(tab.scrolls, [[0, 0]]);
 });
 
+test('only short code blocks are kept in one piece when printed (#15)', () => {
+  const lines = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n');
+  const tab = openTab({ body: RICH.replace('const x = 1;', lines(20)).replace('<table>', `<pre><code class="language-py">${lines(21)}</code></pre><table>`) });
+  tab.studio.activate({}, false);
+  const blocks = [...tab.overlay().querySelectorAll('.cp-code-block')];
+  assert.deepEqual(blocks.map((b) => [b.className, b.querySelector('code').textContent.split('\n').length]), [
+    ['cp-code-block cp-avoid-break', 20],
+    ['cp-code-block', 21],
+  ]);
+  assert.match(tab.style(), /\.cp-code-header \{[^}]*break-after: avoid;/);
+  assert.doesNotMatch(tab.style(), /#cleanprint-studio-root pre[ ,{]/, 'no rule keeps every pre in one piece');
+});
+
 test('every extracted block type is rendered for print', () => {
   const tab = openTab({ body: RICH });
   tab.studio.activate({}, false);

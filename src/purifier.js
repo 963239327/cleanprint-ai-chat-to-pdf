@@ -14,6 +14,8 @@
     ? browser
     : (typeof chrome !== 'undefined' && chrome && chrome.runtime ? chrome : null);
 
+  var SHORT_CODE_LINES = 20;
+
   var DEFAULT_SETTINGS = {
     lowInk: true,
     hideImages: false,
@@ -681,7 +683,9 @@
       }
 
       if (b.type === 'code') {
-        var codeBox = el('div', { className: 'cp-code-block cp-avoid-break' }, [
+        // Only short blocks stay in one piece; a long one moved whole to the next page left a blank page (#15).
+        var shortCode = String(b.text).split('\n').length <= SHORT_CODE_LINES;
+        var codeBox = el('div', { className: 'cp-code-block' + (shortCode ? ' cp-avoid-break' : '') }, [
           el('div', { className: 'cp-code-header' }, [
             /* node:coverage ignore next */ // defensive: extracted code blocks always have a language ('code' at least)
             el('span', { className: 'cp-code-lang', textContent: (b.lang || 'code').toUpperCase() })
@@ -848,7 +852,7 @@
       '}',
       '#cleanprint-studio-root .cp-code-header {',
       '  padding: 5px 12px; font-size: 10px; font-weight: 700; letter-spacing: 0.06em;',
-      '  background: #0f172a; color: #cbd5e1; border-bottom: 1px solid #334155;',
+      '  background: #0f172a; color: #cbd5e1; border-bottom: 1px solid #334155; break-after: avoid; page-break-after: avoid;',
       '}',
       '#cleanprint-studio-root .cp-pre {',
       '  margin: 0; padding: 12px 14px; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;',
@@ -882,7 +886,7 @@
       '#cleanprint-studio-root .cp-figure { margin: 1em 0; text-align: center; }',
       '#cleanprint-studio-root .cp-image { max-width: 100%; height: auto; border-radius: 6px; border: 1px solid #e2e8f0; }',
       '#cleanprint-studio-root .cp-figcaption { font-size: 0.8em; color: #64748b; margin-top: 4px; }',
-      '#cleanprint-studio-root .cp-avoid-break, #cleanprint-studio-root pre, #cleanprint-studio-root table, #cleanprint-studio-root blockquote, #cleanprint-studio-root figure {',
+      '#cleanprint-studio-root .cp-avoid-break, #cleanprint-studio-root table, #cleanprint-studio-root blockquote, #cleanprint-studio-root figure {',
       '  break-inside: avoid; page-break-inside: avoid;',
       '}',
       /* Eco Low-Ink overrides: removes dark fills on code blocks & cards, crisp high-contrast hairlines */

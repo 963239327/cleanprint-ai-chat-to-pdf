@@ -89,6 +89,13 @@ test('queued clips are compiled into chapters with a table of contents', async (
   assert.deepEqual(texts('.chapter-flow .b-para'), ['Body of clip 1.', 'Body of clip 2.', 'Body of clip 3.', 'Body of clip 4.']);
 });
 
+test('a long code block may continue on the next page; a short one stays whole (#15)', async () => {
+  const lines = (n) => Array.from({ length: n }, (_, i) => `line ${i + 1}`).join('\n');
+  const blocks = [{ type: 'code', lang: 'py', text: lines(20) }, { type: 'code', lang: 'py', text: lines(21) }];
+  const { sheet } = await openStudio({ storage: { [QUEUE]: [clip(1, { blocks })] } });
+  assert.deepEqual([...sheet().querySelectorAll('.b-code')].map((n) => n.className), ['b-code b-keep', 'b-code']);
+});
+
 test('every block type a clip can hold is laid out', async () => {
   const blocks = [
     {
@@ -124,6 +131,7 @@ test('every block type a clip can hold is laid out', async () => {
   assert.equal(flow.querySelectorAll('.b-para')[2].textContent, '', 'a paragraph without text stays empty');
   assert.deepEqual(texts('.b-code-head', flow), ['sql', 'code']);
   assert.deepEqual(texts('.b-code code', flow), ['SELECT 1;', 'plain']);
+  assert.deepEqual([...flow.querySelectorAll('.b-code')].map((n) => n.className), ['b-code b-keep', 'b-code b-keep']);
   const [table, emptyTable] = flow.querySelectorAll('.b-table');
   assert.deepEqual([...table.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => `${c.tagName}:${c.textContent}`)), [
     ['TH:A', 'TH:B'], ['TH:C'], ['TD:d'], [],

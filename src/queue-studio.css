@@ -538,6 +538,10 @@ body {
   overflow: hidden;
   background: #1e293b;
   color: #f8fafc;
+}
+
+/* Only short code blocks stay in one piece; long ones continue on the next page (#15). */
+.b-code.b-keep {
   break-inside: avoid;
 }
 
@@ -548,6 +552,7 @@ body {
   background: #0f172a;
   color: #cbd5e1;
   text-transform: uppercase;
+  break-after: avoid;
 }
 
 .b-code pre {
