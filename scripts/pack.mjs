@@ -30,6 +30,22 @@ for (const [label, m] of [['src/manifest.json', chromium], ['manifest.firefox.js
   if (perms !== 'activeTab,scripting,storage') fail(`${label}: permissions changed (${perms}); update the store's permission notes first`);
 }
 if (chromium.version !== firefox.version) fail(`versions differ: ${chromium.version} vs ${firefox.version}`);
+if (chromium.name !== firefox.name || chromium.description !== firefox.description) fail('manifests: name and description must match in both stores');
+
+// Store copy (#9, Studio HQ L-0100): the Chrome Web Store rejects lists of sites or brands as keyword spam,
+// so the title, summary and description together name at most one AI product; the listing file holds
+// the title and summary the stores serve.
+const AI_BRANDS = ['ChatGPT', 'Claude', 'Gemini', 'Copilot', 'DeepSeek', 'Perplexity', 'Grok', 'Mistral', 'Llama', 'Poe'];
+const listing = read(path.join(ROOT, 'docs/STORE_LISTING.md'));
+const listedTitle = listing.match(/^- \*\*Title \(≤ 75, = `manifest\.name`\):\*\* `([^`]+)`/m)?.[1];
+const listedSummary = listing.match(/^- \*\*Summary \(≤ 132, = `manifest\.description`\):\*\* `([^`]+)`/m)?.[1];
+const listedDescription = listing.match(/^### Description\s+```text\n([\s\S]*?)```/m)?.[1];
+if (listedTitle !== chromium.name) fail(`docs/STORE_LISTING.md: title "${listedTitle}" differs from manifest name "${chromium.name}"`);
+if (listedSummary !== chromium.description) fail('docs/STORE_LISTING.md: summary differs from manifest.description');
+if (!listedDescription) fail('docs/STORE_LISTING.md: ### Description text block missing');
+const storeText = [chromium.name, chromium.description, listedDescription || ''].join('\n');
+const brands = AI_BRANDS.filter((b) => new RegExp(`\\b${b}\\b`, 'i').test(storeText));
+if (brands.length > 1) fail(`store copy names ${brands.length} AI products (${brands.join(', ')}); at most one (keyword spam, L-0100)`);
 if (!chromium.background?.service_worker) fail('src/manifest.json: background.service_worker missing');
 if (!firefox.browser_specific_settings?.gecko?.id) fail('manifest.firefox.json: gecko id missing');
 

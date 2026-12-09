@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "CleanPrint & AI-Chat to PDF Studio",
+  "name": "CleanPrint: Save ChatGPT to PDF & Markdown",
   "short_name": "CleanPrint",
-  "version": "1.1.3",
+  "version": "1.1.4",
   "description": "Print or save web articles and AI chats as clean vector PDFs or Markdown. Strips clutter, saves ink. 100% local, zero tracking.",
   "homepage_url": "https://963239327.github.io/craftleaf-studio/extensions/cleanprint/",
   "permissions": [
@@ -16,7 +16,7 @@
     ]
   },
   "action": {
-    "default_title": "CleanPrint & AI-Chat to PDF Studio",
+    "default_title": "CleanPrint: Save ChatGPT to PDF & Markdown",
     "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",

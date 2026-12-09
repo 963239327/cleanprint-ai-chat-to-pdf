@@ -1,6 +1,6 @@
 # CleanPrint — store listings (Edge Add-ons, Chrome Web Store, Firefox AMO)
 
-Copy re-read against the code at `v1.1.3` (2026-12-07). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests, the code and the release links in README and docs/ first (README's tag and download links name the packed version; nothing versioned under `releases/latest/download/`, #8), and `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium.
+Copy re-read against the code at `v1.1.4` (2026-12-09). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests, the code and the release links in README and docs/ first (README's tag and download links name the packed version; nothing versioned under `releases/latest/download/`, #8), and `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium.
 
 ## Status
 
@@ -14,8 +14,9 @@ Link a store from the README only once its listing answers HTTP 200.
 
 ## Listing
 
-- **Title (≤ 75):** `CleanPrint & AI-Chat to PDF Studio` (34)
+- **Title (≤ 75, = `manifest.name`):** `CleanPrint: Save ChatGPT to PDF & Markdown` (42)
 - **Summary (≤ 132, = `manifest.description`):** `Print or save web articles and AI chats as clean vector PDFs or Markdown. Strips clutter, saves ink. 100% local, zero tracking.` (127)
+- **One AI product name in the whole text, in the title** (#9): store search matches names, and on AMO every listing in the top results for "chatgpt to pdf" and "save chatgpt" names ChatGPT in its title (2026-12-09), while the old title `CleanPrint & AI-Chat to PDF Studio` ranked nowhere in the top 50. The summary and the description stay brand-free; `npm run pack` fails on a second AI product name or on a title or summary that differs from the manifests.
 - **No lists of sites or brands** in the summary or the description: the Chrome Web Store rejected 1.1.2 for keyword spam (Yellow Argon) over the list of six AI chat sites. Say "AI chats" or "AI chat sites"; a single brand only inside a real sentence.
 - **Category:** Productivity (Edge: Productivity; Chrome: Productivity → Tools)
 - **Keywords (Edge, max 7):** `print`, `pdf`, `chatgpt pdf`, `clean print`, `reader view`, `ai chat export`, `markdown export`
@@ -56,7 +57,7 @@ PRIVACY
 ### Notes for certification / reviewers
 
 ```text
-CleanPrint v1.1.3 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
+CleanPrint v1.1.4 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
 
 Test steps
 1. Open any article or a ChatGPT / Claude / Gemini chat, click the CleanPrint toolbar icon, then "Purify Article / AI Chat". The page is replaced by a clean reader with a toolbar (Low-Ink, Images, font size, Print, Export .md, Exit Reader).
