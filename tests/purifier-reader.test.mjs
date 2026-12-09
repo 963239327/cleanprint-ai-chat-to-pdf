@@ -112,6 +112,23 @@ test('AI chats are printed as numbered prompt and response cards', () => {
   assert.deepEqual(tab.texts('.cp-qa-assistant .cp-code-lang'), ['SQL']);
 });
 
+test('the reader unlocks a page locked to one viewport and shields code from the page styles (#11, #12)', () => {
+  const tab = openTab({ url: 'https://chatgpt.com/c/42', body: CHATGPT, beforeLoad: ({ document }) => {
+    const host = document.createElement('style');
+    host.textContent = 'html, body { height: 100%; overflow: hidden; position: fixed; } pre { background: #0d0d0d; max-height: 200px; overflow: auto; } pre code { white-space: pre; color: #eeeeee; padding: 12px; }';
+    document.head.appendChild(host);
+  } });
+  const css = (node) => tab.window.getComputedStyle(node);
+  tab.studio.activate({ lowInk: true }, true);
+  for (const node of [tab.document.documentElement, tab.document.body]) {
+    assert.deepEqual([css(node).overflow, css(node).height, css(node).position], ['visible', 'auto', 'static']);
+  }
+  const pre = tab.overlay().querySelector('.cp-pre');
+  assert.deepEqual([css(pre).backgroundColor, css(pre).maxHeight, css(pre).overflow], ['transparent', 'none', 'visible']);
+  const code = pre.querySelector('code');
+  assert.deepEqual([css(code).whiteSpace, css(code).backgroundColor, css(code).padding], ['pre-wrap', 'transparent', '0px']);
+});
+
 test('a Gemini answer nested in <model-response> is printed as one response card', () => {
   const tab = openTab({ url: 'https://gemini.google.com/app/1', body: `
     <user-query><p>What is WAL?</p></user-query>

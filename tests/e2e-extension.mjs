@@ -28,7 +28,8 @@ function loadPlaywright() {
 }
 const { chromium } = loadPlaywright();
 
-const CHAT = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Gemini test chat</title></head><body>
+const CHAT = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Gemini test chat</title>
+<style>html, body { height: 100%; overflow: hidden; } pre { background: #0d0d0d; } pre code { white-space: pre; }</style></head><body>
 <user-query><div class="query-text"><p>What is WAL?</p></div></user-query>
 <model-response><response-container><message-content><div class="markdown">
 <p>WAL is a journaling mode that appends changes to a separate file.</p>
@@ -91,6 +92,10 @@ try {
   const badges = await chat.locator('#cleanprint-studio-root .cp-qa-badge').allTextContents();
   assert.deepEqual(badges, ['PROMPT #1 · You', 'RESPONSE #2 · Gemini']);
   assert.equal(await chat.locator('#cleanprint-studio-root .cp-qa-assistant pre, #cleanprint-studio-root .cp-qa-assistant .cp-code-lang').count() > 0, true, 'the code block is kept');
+  assert.deepEqual(await chat.evaluate(() => {
+    const code = document.querySelector('#cleanprint-studio-root .cp-pre code');
+    return [getComputedStyle(document.body).overflowY, getComputedStyle(code.parentNode).backgroundColor, getComputedStyle(code).whiteSpace];
+  }), ['visible', 'rgba(0, 0, 0, 0)', 'pre-wrap'], 'the page lock and its pre/code styles do not reach the reader (#11, #12)');
   await chat.close();
 
   assert.deepEqual(errors, [], 'no page errors');
