@@ -4,6 +4,8 @@ import { createPage, pageBody, createRealm, runScript, flush, closePages } from 
 import { createExtensionApi, callsTo, deliverMessage } from './helpers/extension-api.mjs';
 import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
 import { ARTICLE } from './helpers/fixtures.mjs';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
 
 const SETTINGS = 'cleanprint_settings_v1';
 const QUEUE = 'cleanprint_queue_v1';
@@ -264,7 +266,7 @@ test('the language follows the saved choice, else the browser language, and can 
   const zh = await openPopup({ language: 'zh-CN' });
   assert.equal(zh.text('langBtn'), 'EN');
   assert.equal(zh.text('btnPurifyLabel'), '一键净化网页 / AI 对话');
-  assert.equal(zh.text('proLockLabel'), 'PRO · ¥19.9');
+  assert.equal(zh.text('proLockLabel'), 'PRO · $5.99');
   assert.equal(zh.popup.document.querySelector('[data-i18n="themeAcademic"]').textContent, '🔒 学术论文衬线排版 (Pro)');
 
   const saved = await openPopup({ language: 'zh-CN', storage: { [LANG]: 'en' } });
@@ -340,6 +342,27 @@ test('the buy link comes from the SDK config with a fallback to the product page
   for (const sdk of [null, noGetConfig, nullConfig, createSdk({ config: {} }), createSdk({ config: { products: {} } })]) {
     assert.equal(href(await openPopup({ sdk })), fallback);
   }
+});
+
+test('the price shown is the price of the checkout the buy link opens (#13)', async () => {
+  const sandbox = {};
+  vm.runInNewContext(readFileSync(new URL('../src/vendor/monetization-config.js', import.meta.url), 'utf8'), { globalThis: sandbox });
+  const shipped = sandbox.CRAFTLEAF_MONETIZATION;
+  const prices = (p) => [p.text('proLockLabel'), p.popup.document.querySelector('[data-i18n="unlockPitch"]').textContent, p.text('lnkBuyPro')].join(' | ');
+
+  const zh = await openPopup({ sdk: createSdk({ config: shipped }), storage: { [LANG]: 'zh' } });
+  const { priceUsd, priceCny, checkoutUrlZh } = shipped.products.cleanPrintPro;
+  assert.equal(zh.text('proLockLabel'), `PRO · ${checkoutUrlZh ? priceCny : priceUsd}`);
+  if (!checkoutUrlZh) assert.doesNotMatch(prices(zh), /¥/, 'no Chinese checkout: no CNY price anywhere');
+
+  const cnyCheckout = { products: { cleanPrintPro: { priceUsd: '$7.00', priceCny: '¥49', checkoutUrlZh: 'https://shop.example/zh' } } };
+  const zhCny = await openPopup({ sdk: createSdk({ config: cnyCheckout }), storage: { [LANG]: 'zh' } });
+  assert.equal(prices(zhCny), 'PRO · ¥49 | ¥49 一次买断终身解锁：跨标签多文章合并导出 PDF（自动生成目录）、4 款专业排版与去页眉页脚。 | 获取终身激活码 (¥49) →');
+  await zhCny.click('langBtn');
+  assert.equal(prices(zhCny), 'PRO · $7.00 | One-time $7.00 lifetime key — unlocks Multi-Tab PDF Queue + TOC, 4 Pro Themes & Marginless Header Remover. | Get Lifetime Key ($7.00) →');
+
+  const noCnyPrice = { products: { cleanPrintPro: { priceUsd: '$7.00', checkoutUrlZh: 'https://shop.example/zh' } } };
+  assert.equal((await openPopup({ sdk: createSdk({ config: noCnyPrice }), storage: { [LANG]: 'zh' } })).text('proLockLabel'), 'PRO · $7.00');
 });
 
 test('a saved key is re-verified on open', async () => {

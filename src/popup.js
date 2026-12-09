@@ -42,13 +42,13 @@
       themeTwoColUnlocked: 'Compact 2-Column Study Sheet (Pro)',
       themeBookletUnlocked: '2-Up Landscape Booklet (Pro)',
       headerFooterTitle: 'Remove Browser URL/Date Headers',
-      unlockPitch: 'One-time $5.99 lifetime key — unlocks Multi-Tab PDF Queue + TOC, 4 Pro Themes & Marginless Header Remover.',
+      unlockPitch: 'One-time {price} lifetime key — unlocks Multi-Tab PDF Queue + TOC, 4 Pro Themes & Marginless Header Remover.',
       activateBtn: 'Unlock',
-      getLicenseLink: 'Get Lifetime Key ($5.99) →',
+      getLicenseLink: 'Get Lifetime Key ({price}) →',
       optionsLink: 'Settings & Privacy',
       privacyFooter: 'Zero cloud uploads · Runs 100% offline in your browser',
       restrictedMsg: 'Browser internal page detected. Switch to any web article, GitHub doc, or AI chat (ChatGPT / Claude / Copilot) to purify & print.',
-      proRequiredHint: 'Paste your $5.99 Gumroad License Key below to unlock Multi-Tab Queue & Pro Themes.',
+      proRequiredHint: 'Paste your {price} Gumroad License Key below to unlock Multi-Tab Queue & Pro Themes.',
       clippedOk: 'Clipped to Print Queue! Total items: ',
       clippedSelOk: 'Clipped highlighted selection! Total items: ',
       keyValidMsg: 'Pro Studio Unlocked! Lifetime features active.',
@@ -81,9 +81,9 @@
       themeTwoColUnlocked: '紧凑双栏复习讲义 (Pro)',
       themeBookletUnlocked: '横向双页对折小册子 (Pro)',
       headerFooterTitle: '自动隐藏浏览器页眉网址与日期',
-      unlockPitch: '$5.99 / ¥19.9 一次买断终身解锁：跨标签多文章合并导出 PDF（自动生成目录）、4 款专业排版与去页眉页脚。',
+      unlockPitch: '{price} 一次买断终身解锁：跨标签多文章合并导出 PDF（自动生成目录）、4 款专业排版与去页眉页脚。',
       activateBtn: '激活解锁',
-      getLicenseLink: '获取终身激活码 (¥19.9 / $5.99) →',
+      getLicenseLink: '获取终身激活码 ({price}) →',
       optionsLink: '偏好与隐私说明',
       privacyFooter: '零云端上传 · 100% 浏览器纯本地离线处理',
       restrictedMsg: '当前为浏览器系统内置页。请切换到任意网页文章、GitHub 文档或 ChatGPT / Claude / Copilot 对话页使用。',
@@ -225,7 +225,19 @@
   function t(key) {
     /* node:coverage ignore next */ // defensive: uiState.lang is only ever 'en' or 'zh'
     var dict = I18N[uiState.lang] || I18N.en;
-    return dict[key] || I18N.en[key] || key;
+    return (dict[key] || I18N.en[key] || key).replace('{price}', proPrice());
+  }
+
+  function proConfig() {
+    var cfg = (root.CraftLeafSDK && root.CraftLeafSDK.getConfig && root.CraftLeafSDK.getConfig()) || {};
+    return (cfg.products && cfg.products.cleanPrintPro) || {};
+  }
+
+  // The price shown must be the price the buy link charges: CNY only when a Chinese checkout exists (#13).
+  function proPrice() {
+    var prodCfg = proConfig();
+    if (uiState.lang === 'zh' && prodCfg.checkoutUrlZh && prodCfg.priceCny) return prodCfg.priceCny;
+    return prodCfg.priceUsd || '$5.99';
   }
 
   function refreshTranslations() {
@@ -263,13 +275,12 @@
     } else {
       tierBadge.textContent = 'FREE';
       tierBadge.classList.remove('is-pro');
-      proLockLabel.textContent = uiState.lang === 'zh' ? 'PRO · ¥19.9' : 'PRO · $5.99';
+      proLockLabel.textContent = 'PRO · ' + proPrice();
       proLockLabel.classList.remove('unlocked');
       unlockDrawer.classList.remove('hidden');
     }
 
-    var cfg = (root.CraftLeafSDK && root.CraftLeafSDK.getConfig && root.CraftLeafSDK.getConfig()) || {};
-    var prodCfg = (cfg.products && cfg.products.cleanPrintPro) || {};
+    var prodCfg = proConfig();
     var buyLink = document.getElementById('lnkBuyPro');
     if (buyLink) {
       buyLink.href = (uiState.lang === 'zh' ? prodCfg.checkoutUrlZh : prodCfg.checkoutUrlEn) ||
