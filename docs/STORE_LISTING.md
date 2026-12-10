@@ -1,6 +1,6 @@
 # CleanPrint — store listings (Edge Add-ons, Chrome Web Store, Firefox AMO)
 
-Copy re-read against the code at `v1.1.5` (2026-12-10). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests, the code and the release links in README and docs/ first (README's tag and download links name the packed version; nothing versioned under `releases/latest/download/`, #8), and `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium.
+Copy re-read against the code at `v1.1.6` (2026-12-10). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests, the code and the release links in README and docs/ first (README's tag and download links name the packed version; nothing versioned under `releases/latest/download/`, #8), and `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium.
 
 ## Status
 
@@ -34,6 +34,7 @@ FREE
 • Purify Article / AI Chat: removes navigation bars, sidebars, ads, cookie banners and floating widgets, and keeps headings, lists, tables, code blocks, quotes and images.
 • AI chats become numbered prompt and response cards, on the common AI chat sites.
 • Code blocks wrap instead of being cut off at the page edge, with a language badge; tables and short code blocks stay on one page.
+• Math formulas print as real math, and the Markdown export keeps them as LaTeX.
 • Eco Low-Ink mode replaces dark backgrounds and code fills with thin borders.
 • Font size from 10 to 17 pt, a Hide Images switch, and Print / Save as PDF with the browser's own vector PDF engine.
 • Export .md: Markdown with front matter (title, source, platform, date) for your notes app.
@@ -57,7 +58,7 @@ PRIVACY
 ### Notes for certification / reviewers
 
 ```text
-CleanPrint v1.1.5 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
+CleanPrint v1.1.6 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
 
 Test steps
 1. Open any article or a ChatGPT / Claude / Gemini chat, click the CleanPrint toolbar icon, then "Purify Article / AI Chat". The page is replaced by a clean reader with a toolbar (Low-Ink, Images, font size, Print, Export .md, Exit Reader).
