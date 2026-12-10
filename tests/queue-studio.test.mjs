@@ -384,3 +384,11 @@ test('evaluated without a page (no window or document) only the sample pack is e
   assert.equal(realm.__CleanPrintQueueStudio.buildSampleClips().length, 2);
   assert.deepEqual(api.calls, []);
 });
+
+test('chat turns may break across pages; only the role label stays with the first lines (#16)', async () => {
+  const { readFileSync } = await import('node:fs');
+  const css = readFileSync(new URL('../src/queue-studio.css', import.meta.url), 'utf8');
+  const rule = (selector) => css.match(new RegExp(`(?:^|\\n)${selector.replace('.', '\\.')} \\{([^}]*)\\}`))[1];
+  assert.doesNotMatch(rule('.b-qa'), /break-inside/);
+  assert.match(rule('.b-qa-role'), /break-after: avoid;/);
+});

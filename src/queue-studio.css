@@ -504,12 +504,12 @@ body {
   break-after: avoid;
 }
 
+/* Turns flow across pages like the reader's cards; only the role label stays with the first lines (#16). */
 .b-qa {
   border: 1px solid #cbd5e1;
   border-radius: 8px;
   padding: 11px 14px;
   margin-bottom: 12px;
-  break-inside: avoid;
 }
 
 .b-qa-user {
@@ -529,6 +529,7 @@ body {
   text-transform: uppercase;
   color: #334155;
   margin-bottom: 5px;
+  break-after: avoid;
 }
 
 .b-code {
