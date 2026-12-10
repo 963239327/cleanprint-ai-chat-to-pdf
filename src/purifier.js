@@ -271,6 +271,12 @@
       if (!text.trim()) return;
       if (tag === 'code') {
         runs.push({ kind: 'code', text: text });
+      } else if ((tag === 'strong' || tag === 'b' || tag === 'em' || tag === 'i') && hasMath(child)) {
+        // Bold or italic text with a formula: keep the formula drawn, the words around it styled.
+        var styled = (tag === 'strong' || tag === 'b') ? 'strong' : 'em';
+        extractInlineRuns(child).forEach(function (r) {
+          runs.push(r.kind === 'text' ? { kind: styled, text: r.text } : r);
+        });
       } else if (tag === 'strong' || tag === 'b') {
         runs.push({ kind: 'strong', text: text });
       } else if (tag === 'em' || tag === 'i') {
@@ -313,13 +319,17 @@
     var trList = tableNode.querySelectorAll('tr');
     Array.prototype.forEach.call(trList, function (tr) {
       var cells = [];
+      var cellRuns = [];
       var isHeader = false;
       Array.prototype.forEach.call(tr.querySelectorAll('th, td'), function (cell) {
         if (cell.tagName.toLowerCase() === 'th') isHeader = true;
         cells.push(blockText(cell, false));
+        cellRuns.push(hasMath(cell) ? extractInlineRuns(cell) : null);
       });
       if (cells.some(function (c) { return c.length > 0; })) {
-        rows.push({ header: isHeader, cells: cells });
+        var row = { header: isHeader, cells: cells };
+        if (cellRuns.some(Boolean)) row.runs = cellRuns;
+        rows.push(row);
       }
     });
     return rows;
@@ -344,7 +354,9 @@
       if (/^h[1-6]$/.test(tag)) {
         var hText = blockText(node, false);
         if (hText) {
-          blocks.push({ type: 'heading', level: Number(tag.slice(1)), text: hText });
+          var heading = { type: 'heading', level: Number(tag.slice(1)), text: hText };
+          if (hasMath(node)) heading.runs = extractInlineRuns(node);
+          blocks.push(heading);
         }
         return;
       }
@@ -729,6 +741,7 @@
   }
 
   function renderRunsInto(targetEl, runs, fallbackText) {
+    // Headings and table cells carry runs only when they hold a formula; plain ones are drawn from their text.
     if (!Array.isArray(runs) || !runs.length) {
       /* node:coverage ignore next */ // defensive: extracted paragraphs, quotes and list items always have text
       targetEl.textContent = fallbackText || '';
@@ -786,7 +799,9 @@
       if (b.type === 'heading') {
         /* node:coverage ignore next */ // defensive: extracted headings always have a level
         var lvl = Math.min(4, Math.max(2, b.level || 2));
-        frag.appendChild(el('h' + lvl, { className: 'cp-heading cp-h' + lvl, textContent: b.text }));
+        var hEl = el('h' + lvl, { className: 'cp-heading cp-h' + lvl });
+        renderRunsInto(hEl, b.runs, b.text);
+        frag.appendChild(hEl);
         return;
       }
 
@@ -825,9 +840,11 @@
         (b.rows || []).forEach(function (row, rIdx) {
           var tr = document.createElement('tr');
           /* node:coverage ignore next */ // defensive: extracted table rows always have cells
-          (row.cells || []).forEach(function (cellText) {
+          (row.cells || []).forEach(function (cellText, cIdx) {
             var cellTag = (row.header || rIdx === 0) ? 'th' : 'td';
-            tr.appendChild(el(cellTag, { textContent: cellText }));
+            var cellEl = el(cellTag);
+            renderRunsInto(cellEl, row.runs && row.runs[cIdx], cellText);
+            tr.appendChild(cellEl);
           });
           table.appendChild(tr);
         });
@@ -966,7 +983,7 @@
       '  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em;',
       '  background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; padding: 1px 5px; color: #0f172a;',
       '}',
-      '#cleanprint-studio-root .cp-math { font-size: 1.05em; }',
+      '#cleanprint-studio-root .cp-math { font-family: math, "STIX Two Math", "Cambria Math", "Latin Modern Math", serif; font-size: 1.05em; }',
       '#cleanprint-studio-root math.cp-math[display="block"] { margin: 0.6em 0; break-inside: avoid; page-break-inside: avoid; }',
       '#cleanprint-studio-root .cp-math-block { margin: 0.8em 0; text-align: center; max-width: 100%; }',
       '#cleanprint-studio-root .cp-math-tex {',

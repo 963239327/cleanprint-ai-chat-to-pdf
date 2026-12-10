@@ -114,12 +114,14 @@ test('formulas are drawn as native MathML once, or as TeX when the page had no M
   const root = tab.overlay();
   const drawn = [...root.querySelectorAll('math.cp-math')];
   assert.deepEqual(drawn.map((m) => `${m.getAttribute('display')}:${m.textContent}`), [
-    'inline:ab', 'block:∑i=1ni', 'block:(1001)', 'inline:x2', 'inline:ab',
-  ]);
-  assert.equal(drawn[0].namespaceURI, 'http://www.w3.org/1998/Math/MathML');
-  assert.equal(drawn[2].querySelector('mtable').getAttribute('columnalign'), 'center center');
+    'inline:x2', 'inline:ab', 'inline:x2', 'block:∑i=1ni', 'block:(1001)', 'inline:x2', 'inline:x2', 'inline:ab',
+  ], 'formulas in headings, bold text, lists and table cells are drawn too');
+  assert.equal(drawn[1].namespaceURI, 'http://www.w3.org/1998/Math/MathML');
+  assert.equal(drawn[4].querySelector('mtable').getAttribute('columnalign'), 'center center');
   assert.equal(root.querySelector('annotation, .katex-html, [aria-hidden]'), null, 'neither the TeX annotation nor the visual layer is copied');
-  assert.equal(root.querySelector('.cp-qa-assistant .cp-para').textContent, 'The ratio ab is $x^2$ small.');
+  assert.equal(root.querySelector('.cp-qa-assistant .cp-para').textContent, 'The ratio ab is x2 small.');
+  assert.equal(root.querySelector('.cp-qa-assistant .cp-para strong').textContent, ' small');
+  assert.deepEqual(tab.texts('.cp-qa-assistant .cp-table td'), ['x2', '4']);
   assert.deepEqual([...root.querySelectorAll('.cp-math-block')].map((d) => d.className), ['cp-math-block cp-avoid-break', 'cp-math-block cp-avoid-break']);
   assert.deepEqual(tab.texts('.cp-math-tex'), ['$$a+b$$', '$e^x$']);
   assert.match(tab.style(), /math\.cp-math\[display="block"\] \{[^}]*break-inside: avoid/);

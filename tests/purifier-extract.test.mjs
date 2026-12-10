@@ -398,9 +398,15 @@ test('formulas keep their TeX source in the text and the Markdown instead of gar
     { kind: 'text', text: 'The ratio ' },
     { kind: 'math', text: '$\\frac{a}{b}$', tex: '\\frac{a}{b}', display: false },
     { kind: 'text', text: ' is ' },
-    { kind: 'strong', text: '$x^2$ small' },
+    { kind: 'math', text: '$x^2$', tex: 'x^2', display: false },
+    { kind: 'strong', text: ' small' },
     { kind: 'text', text: '.' },
   ]);
+  assert.deepEqual(JSON.parse(tex(answer[0].runs)), [{ kind: 'text', text: 'Area of ' }, { kind: 'math', text: '$x^2$', tex: 'x^2', display: false }]);
+  assert.deepEqual(JSON.parse(tex(answer[5].rows)), [
+    { header: true, cells: ['Term', 'Value'] },
+    { header: false, cells: ['$x^2$', '4'], runs: [[{ kind: 'math', text: '$x^2$', tex: 'x^2', display: false }], null] },
+  ], 'only rows with a formula carry runs');
   assert.equal(answer[2].type, 'math', 'a display formula between paragraphs is a block of its own');
   assert.equal(answer[3].runs[1].display, true);
   assert.deepEqual(answer[1].runs[1].mathml, {
@@ -420,15 +426,18 @@ test('formulas from Gemini, MathJax and bare MathML are read; only MathML layout
     <p>Gemini <span class="math-inline" data-math="e^{i\\pi}">eiπ</span> and a TeX-only <span class="math-block" data-math="a+b"><!-- k -->a+b</span> end.</p>
     <p>MathJax <mjx-container class="MathJax" display="true"><mjx-math aria-hidden="true">yy</mjx-math><mjx-assistive-mml><math><mi>y</mi></math></mjx-assistive-mml></mjx-container> done.</p>
     <p>Bare <!-- note --><math alttext="z_0" onclick="alert(1)"><msub href="https://evil.example"><mi mathvariant="bold" style="color:red">z</mi><mn>0</mn></msub><foo><mi>q</mi></foo><maction><mi>m</mi></maction><semantics><annotation-xml>junk</annotation-xml></semantics><semantics></semantics><!-- c --></math> and empty <math></math><span class="katex"></span>.</p>
+    <p>Styled <b>bold <math><mi>j</mi></math></b> <i>it <math><mi>k</mi></math></i></p>
     <math display="block"><mi>w</mi></math>
     <span class="katex"></span>`);
   assert.deepEqual(blocks.map((b) => b.text), [
     'Gemini $e^{i\\pi}$ and a TeX-only\n$$a+b$$\nend.',
     'MathJax\n$$y$$\ndone.',
     'Bare $z_0$ and empty .',
+    'Styled bold $j$ it $k$',
     '$$w$$',
   ]);
-  const [gemini, mathjax, bare, block] = blocks;
+  const [gemini, mathjax, bare, styled, block] = blocks;
+  assert.deepEqual(styled.runs.map((r) => `${r.kind}:${r.text}`), ['text:Styled ', 'strong:bold ', 'math:$j$', 'text: ', 'em:it ', 'math:$k$']);
   assert.deepEqual(plain(gemini.runs.filter((r) => r.kind === 'math')), [
     { kind: 'math', text: '$e^{i\\pi}$', tex: 'e^{i\\pi}', display: false, mathml: null },
     { kind: 'math', text: '$$a+b$$', tex: 'a+b', display: true, mathml: null },
