@@ -6,9 +6,9 @@ Copy re-read against the code at `v1.1.6` (2026-12-10). Package: `npm run pack` 
 
 | Store | Id | Version | Status |
 | --- | --- | --- | --- |
-| Firefox AMO | `cleanprint-ai-chat-to-pdf` | 1.1.5 live (version id 6835800, public API 2026-12-10 01:00 PT) | Title, summary and description are the copy below (description updated 2026-12-10, #7) |
-| Microsoft Edge Add-ons | Product ID `a77ccfdc-bce3-4231-9a3b-09fe4b27c6ec` · Store ID `0RDCKDRKNLTC` · CRX `niahhcohdbfbndndfabaffkojngfldag` | 1.1.4 live (public product API, 2026-12-10) | 1.1.5 submitted 2026-12-10 by API v1.1 (submission 1152921505702664363); the Partner Center description is still the 2026-11-14 copy (#7) |
-| Chrome Web Store | Item `hhddimollfaefjikonpjepfbnnoomejb` | 1.1.3 live since 2026-12-08 | 1.1.4 pending review since 2026-12-09 (API v2 `PENDING_REVIEW`, still on 2026-12-10), publishes on approval; a rejection leaves 1.1.3 up (#9). 1.1.5 and the description line about short code blocks go up once that review ends |
+| Firefox AMO | `cleanprint-ai-chat-to-pdf` | 1.1.6 live (version id 6839604, public API 2026-12-10 15:00 PT) | Title, summary and description are the copy below (description updated 2026-12-10, #7) |
+| Microsoft Edge Add-ons | Product ID `a77ccfdc-bce3-4231-9a3b-09fe4b27c6ec` · Store ID `0RDCKDRKNLTC` · CRX `niahhcohdbfbndndfabaffkojngfldag` | 1.1.5 live (public product API, 2026-12-10 15:00 PT) | 1.1.6 submitted 2026-12-10 by API v1.1 (submission 1152921505702672077) with the Partner Center description set to the copy below (saved and read back, #7) |
+| Chrome Web Store | Item `hhddimollfaefjikonpjepfbnnoomejb` | 1.1.6 live (API v2 `PUBLISHED`, public page 2026-12-10 15:00 PT) | Title is the copy below (#9); the dashboard description was set to the copy below and submitted for review on 2026-12-10, publishing on approval |
 
 Link a store from the README only once its listing answers HTTP 200.
 
