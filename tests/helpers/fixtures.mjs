@@ -26,3 +26,31 @@ export const CHATGPT = `
     </div>
     <div data-message-author-role="system">hidden system prompt</div>
   </main>`;
+
+/** KaTeX as ChatGPT, Claude, DeepSeek and Perplexity draw it: a hidden MathML copy with the TeX source and an aria-hidden visual layer. */
+export const katex = (tex, mathml, display = false) => {
+  const inline = `<span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"${display ? ' display="block"' : ''}><semantics>${mathml}<annotation encoding="application/x-tex">${tex}</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base">${tex.replace(/[\\{}^_]/g, '')}</span></span></span>`;
+  return display ? `<span class="katex-display">${inline}</span>` : inline;
+};
+
+const SQUARE = '<mrow><msup><mi>x</mi><mn>2</mn></msup></mrow>';
+const FRACTION = '<mrow><mfrac><mi>a</mi><mi>b</mi></mfrac></mrow>';
+const SUM = '<mrow><munderover><mo>∑</mo><mrow><mi>i</mi><mo>=</mo><mn>1</mn></mrow><mi>n</mi></munderover><mi>i</mi></mrow>';
+const MATRIX = '<mrow><mo fence="true">(</mo><mtable rowspacing="0.16em" columnalign="center center"><mtr><mtd><mn>1</mn></mtd><mtd><mn>0</mn></mtd></mtr><mtr><mtd><mn>0</mn></mtd><mtd><mn>1</mn></mtd></mtr></mtable><mo fence="true">)</mo></mrow>';
+
+/** A ChatGPT answer with inline and display formulas: a fraction, a sum with limits and a matrix (#17). */
+export const MATH_CHAT = `
+  <main>
+    <div data-message-author-role="user"><div class="whitespace-pre-wrap">Explain the formulas</div></div>
+    <div data-message-author-role="assistant">
+      <div class="markdown prose">
+        <h3>Area of ${katex('x^2', SQUARE)}</h3>
+        <p>The ratio ${katex('\\frac{a}{b}', FRACTION)} is <strong>${katex('x^2', SQUARE)} small</strong>.</p>
+        ${katex('\\sum_{i=1}^{n} i', SUM, true)}
+        <p>Identity:${katex('\\begin{pmatrix}1 &amp; 0 \\\\ 0 &amp; 1\\end{pmatrix}', MATRIX, true)}holds.</p>
+        <ul><li>Square ${katex('x^2', SQUARE)}</li></ul>
+        <table><tr><th>Term</th><th>Value</th></tr><tr><td>${katex('x^2', SQUARE)}</td><td>4</td></tr></table>
+        <div>${katex('\\frac{a}{b}', FRACTION)}</div>
+      </div>
+    </div>
+  </main>`;

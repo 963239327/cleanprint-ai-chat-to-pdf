@@ -188,6 +188,8 @@
         frag.appendChild(el('h' + lvl, { className: 'b-heading', textContent: b.text }));
       } else if (b.type === 'paragraph') {
         frag.appendChild(el('p', { className: 'b-para', textContent: b.text }));
+      } else if (b.type === 'math') {
+        frag.appendChild(el('div', { className: 'b-math', textContent: b.text }));
       } else if (b.type === 'code') {
         var shortCode = String(b.text).split('\n').length <= 20;
         frag.appendChild(el('div', { className: shortCode ? 'b-code b-keep' : 'b-code' }, [

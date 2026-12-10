@@ -3,7 +3,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPage, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
 import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
-import { ARTICLE, CHATGPT } from './helpers/fixtures.mjs';
+import { ARTICLE, CHATGPT, MATH_CHAT } from './helpers/fixtures.mjs';
 
 const pages = [];
 afterEach(() => closePages(pages));
@@ -103,6 +103,26 @@ test('every extracted block type is rendered for print', () => {
   ]);
   assert.deepEqual(html('hr'), ['<hr class="cp-hr">']);
   assert.equal(flow.lastElementChild.outerHTML, '<p class="cp-para">Please enable JavaScript to view the comments.</p>', 'text with no readable inline nodes is kept as plain text');
+});
+
+test('formulas are drawn as native MathML once, or as TeX when the page had no MathML (#17)', () => {
+  const tab = openTab({
+    url: 'https://chatgpt.com/c/1',
+    body: MATH_CHAT.replace('</table>', '</table><div class="math-block" data-math="a+b">a+b</div><p>Gemini <span class="math-inline" data-math="e^x">ex</span> here.</p>'),
+  });
+  tab.studio.activate({}, false);
+  const root = tab.overlay();
+  const drawn = [...root.querySelectorAll('math.cp-math')];
+  assert.deepEqual(drawn.map((m) => `${m.getAttribute('display')}:${m.textContent}`), [
+    'inline:ab', 'block:∑i=1ni', 'block:(1001)', 'inline:x2', 'inline:ab',
+  ]);
+  assert.equal(drawn[0].namespaceURI, 'http://www.w3.org/1998/Math/MathML');
+  assert.equal(drawn[2].querySelector('mtable').getAttribute('columnalign'), 'center center');
+  assert.equal(root.querySelector('annotation, .katex-html, [aria-hidden]'), null, 'neither the TeX annotation nor the visual layer is copied');
+  assert.equal(root.querySelector('.cp-qa-assistant .cp-para').textContent, 'The ratio ab is $x^2$ small.');
+  assert.deepEqual([...root.querySelectorAll('.cp-math-block')].map((d) => d.className), ['cp-math-block cp-avoid-break', 'cp-math-block cp-avoid-break']);
+  assert.deepEqual(tab.texts('.cp-math-tex'), ['$$a+b$$', '$e^x$']);
+  assert.match(tab.style(), /math\.cp-math\[display="block"\] \{[^}]*break-inside: avoid/);
 });
 
 test('an image inside a <figure> is printed with the figure caption', () => {

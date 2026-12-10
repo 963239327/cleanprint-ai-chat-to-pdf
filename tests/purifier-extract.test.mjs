@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createPage, FIXED_NOW, closePages } from './helpers/dom.mjs';
 import { plain } from './helpers/extension-api.mjs';
-import { ARTICLE, CHATGPT } from './helpers/fixtures.mjs';
+import { ARTICLE, CHATGPT, MATH_CHAT } from './helpers/fixtures.mjs';
 
 const pages = [];
 afterEach(() => closePages(pages));
@@ -378,6 +378,71 @@ test('word counts treat each CJK character as a word, and count lists and tables
     <hr>
   </article>` }));
   assert.equal(clip.wordCount, 4 + 3 + 3 + 3);
+});
+
+test('formulas keep their TeX source in the text and the Markdown instead of garbled MathML (#17)', () => {
+  const tab = openTab({ url: 'https://chatgpt.com/c/1', body: MATH_CHAT });
+  const clip = plain(tab.studio.extractClip(true)).clip;
+  const answer = clip.blocks[1].blocks;
+  const tex = (b) => JSON.stringify(b, (k, v) => (k === 'mathml' ? undefined : v));
+  assert.deepEqual(answer.map((b) => b.text || b.items?.[0].text || b.rows?.[1].cells.join('|')), [
+    'Area of $x^2$',
+    'The ratio $\\frac{a}{b}$ is $x^2$ small.',
+    '$$\\sum_{i=1}^{n} i$$',
+    'Identity:\n$$\\begin{pmatrix}1 & 0 \\\\ 0 & 1\\end{pmatrix}$$\nholds.',
+    'Square $x^2$',
+    '$x^2$|4',
+    '$\\frac{a}{b}$',
+  ]);
+  assert.deepEqual(JSON.parse(tex(answer[1].runs)), [
+    { kind: 'text', text: 'The ratio ' },
+    { kind: 'math', text: '$\\frac{a}{b}$', tex: '\\frac{a}{b}', display: false },
+    { kind: 'text', text: ' is ' },
+    { kind: 'strong', text: '$x^2$ small' },
+    { kind: 'text', text: '.' },
+  ]);
+  assert.equal(answer[2].type, 'math', 'a display formula between paragraphs is a block of its own');
+  assert.equal(answer[3].runs[1].display, true);
+  assert.deepEqual(answer[1].runs[1].mathml, {
+    n: 'math', a: {}, c: [{ n: 'mrow', a: {}, c: [{ n: 'mfrac', a: {}, c: [{ n: 'mi', a: {}, c: ['a'] }, { n: 'mi', a: {}, c: ['b'] }] }] }],
+  }, 'the MathML copy is kept without its TeX annotation');
+
+  const md = tab.studio.serializeParsedToMarkdown(clip);
+  assert.match(md, /\nThe ratio \$\\frac\{a\}\{b\}\$ is \$x\^2\$ small\.\n/);
+  assert.match(md, /\n\$\$\n\\sum_\{i=1\}\^\{n\} i\n\$\$\n/);
+  assert.match(md, /\nIdentity:\n\$\$\\begin\{pmatrix\}1 & 0 \\\\ 0 & 1\\end\{pmatrix\}\$\$\nholds\.\n/);
+  assert.match(md, /\| \$x\^2\$ \| 4 \|/);
+  assert.doesNotMatch(md, /x2x\^2|ab\\frac/, 'no formula is written twice');
+});
+
+test('formulas from Gemini, MathJax and bare MathML are read; only MathML layout survives the copy (#17)', () => {
+  const blocks = blocksOf(`
+    <p>Gemini <span class="math-inline" data-math="e^{i\\pi}">eiπ</span> and a TeX-only <span class="math-block" data-math="a+b"><!-- k -->a+b</span> end.</p>
+    <p>MathJax <mjx-container class="MathJax" display="true"><mjx-math aria-hidden="true">yy</mjx-math><mjx-assistive-mml><math><mi>y</mi></math></mjx-assistive-mml></mjx-container> done.</p>
+    <p>Bare <!-- note --><math alttext="z_0" onclick="alert(1)"><msub href="https://evil.example"><mi mathvariant="bold" style="color:red">z</mi><mn>0</mn></msub><foo><mi>q</mi></foo><maction><mi>m</mi></maction><semantics><annotation-xml>junk</annotation-xml></semantics><semantics></semantics><!-- c --></math> and empty <math></math><span class="katex"></span>.</p>
+    <math display="block"><mi>w</mi></math>
+    <span class="katex"></span>`);
+  assert.deepEqual(blocks.map((b) => b.text), [
+    'Gemini $e^{i\\pi}$ and a TeX-only\n$$a+b$$\nend.',
+    'MathJax\n$$y$$\ndone.',
+    'Bare $z_0$ and empty .',
+    '$$w$$',
+  ]);
+  const [gemini, mathjax, bare, block] = blocks;
+  assert.deepEqual(plain(gemini.runs.filter((r) => r.kind === 'math')), [
+    { kind: 'math', text: '$e^{i\\pi}$', tex: 'e^{i\\pi}', display: false, mathml: null },
+    { kind: 'math', text: '$$a+b$$', tex: 'a+b', display: true, mathml: null },
+  ]);
+  assert.equal(mathjax.runs[1].display, true);
+  assert.deepEqual(plain(bare.runs[1].mathml), {
+    n: 'math', a: {}, c: [
+      { n: 'msub', a: {}, c: [{ n: 'mi', a: { mathvariant: 'bold' }, c: ['z'] }, { n: 'mn', a: {}, c: ['0'] }] },
+      { n: 'mrow', a: {}, c: [{ n: 'mi', a: {}, c: ['q'] }] },
+      { n: 'mi', a: {}, c: ['m'] },
+    ],
+  }, 'unknown elements become mrow; scripts, links, styles and annotations are dropped');
+  assert.equal(block.type, 'math');
+  assert.equal(block.tex, 'w');
 });
 
 test('the Markdown front matter names the version of the extension that wrote it (#14)', () => {

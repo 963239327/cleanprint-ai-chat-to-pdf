@@ -110,6 +110,7 @@ test('every block type a clip can hold is laid out', async () => {
     { type: 'paragraph' },
     { type: 'code', lang: 'sql', text: 'SELECT 1;' },
     { type: 'code', text: 'plain' },
+    { type: 'math', text: '$$E = mc^2$$', tex: 'E = mc^2' },
     { type: 'table', rows: [{ header: false, cells: ['A', 'B'] }, { header: true, cells: ['C'] }, { cells: ['d'] }, {}] },
     { type: 'table' },
     { type: 'quote', text: 'Quoted' },
@@ -131,6 +132,7 @@ test('every block type a clip can hold is laid out', async () => {
   assert.equal(flow.querySelectorAll('.b-para')[2].textContent, '', 'a paragraph without text stays empty');
   assert.deepEqual(texts('.b-code-head', flow), ['sql', 'code']);
   assert.deepEqual(texts('.b-code code', flow), ['SELECT 1;', 'plain']);
+  assert.deepEqual(texts('.b-math', flow), ['$$E = mc^2$$'], 'a formula shows its TeX source (#17)');
   assert.deepEqual([...flow.querySelectorAll('.b-code')].map((n) => n.className), ['b-code b-keep', 'b-code b-keep']);
   const [table, emptyTable] = flow.querySelectorAll('.b-table');
   assert.deepEqual([...table.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => `${c.tagName}:${c.textContent}`)), [

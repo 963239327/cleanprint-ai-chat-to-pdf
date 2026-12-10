@@ -546,6 +546,16 @@ body {
   break-inside: avoid;
 }
 
+/* Formulas print as their TeX source here (#17). */
+.b-math {
+  margin: 10px 0;
+  text-align: center;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  white-space: pre-wrap;
+  break-inside: avoid;
+}
+
 .b-code-head {
   font-size: 10px;
   font-weight: 700;

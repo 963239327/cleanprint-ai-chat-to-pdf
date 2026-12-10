@@ -166,6 +166,86 @@
     return false;
   }
 
+  // Formulas (#17): KaTeX (ChatGPT, Claude, DeepSeek, Perplexity), Gemini's data-math wrappers, MathJax 3 and bare MathML.
+  // Each one is a hidden MathML copy with the TeX source plus an aria-hidden visual layer; reading its text gives garbage.
+  var MATH_SELECTOR = '.katex, .katex-display, .math-inline, .math-block, mjx-container, math';
+  var MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
+  var MATHML_TAGS = /^(math|mrow|mi|mn|mo|ms|mtext|mspace|msub|msup|msubsup|mfrac|msqrt|mroot|mstyle|mpadded|mphantom|menclose|munder|mover|munderover|mtable|mtr|mtd|mmultiscripts|mprescripts|none|merror)$/;
+  var MATHML_ATTRS = /^(display|displaystyle|scriptlevel|mathvariant|mathsize|stretchy|symmetric|largeop|movablelimits|accent|accentunder|fence|separator|form|lspace|rspace|minsize|maxsize|linethickness|width|height|depth|voffset|notation|columnalign|rowalign|columnspacing|rowspacing|columnlines|rowlines|frame|framespacing|equalrows|equalcolumns|columnspan|rowspan)$/;
+  var DISPLAY_BREAK = '\uE000';
+
+  function isMathRoot(node) {
+    return Boolean(node && node.nodeType === 1 && node.matches(MATH_SELECTOR));
+  }
+
+  // A plain copy of the MathML: only MathML elements and layout attributes, so nothing from the page can run in the reader.
+  function mathTree(node) {
+    var name = node.tagName.toLowerCase();
+    if (name === 'annotation' || name === 'annotation-xml') return null;
+    if (name === 'semantics' || name === 'maction') {
+      return node.firstElementChild ? mathTree(node.firstElementChild) : null;
+    }
+    var out = { n: MATHML_TAGS.test(name) ? name : 'mrow', a: {}, c: [] };
+    Array.prototype.forEach.call(node.attributes, function (attr) {
+      if (MATHML_ATTRS.test(attr.name)) out.a[attr.name] = attr.value;
+    });
+    Array.prototype.forEach.call(node.childNodes, function (child) {
+      if (child.nodeType === 3) {
+        if (child.nodeValue.trim()) out.c.push(child.nodeValue);
+      } else if (child.nodeType === 1) {
+        var sub = mathTree(child);
+        if (sub) out.c.push(sub);
+      }
+    });
+    return out;
+  }
+
+  function readMath(node) {
+    var mathEl = node.tagName.toLowerCase() === 'math' ? node : node.querySelector('math');
+    var ann = node.querySelector('annotation[encoding="application/x-tex"]');
+    var tex = node.getAttribute('data-math') || (ann && ann.textContent) || (mathEl && mathEl.getAttribute('alttext')) || '';
+    if (!tex && mathEl) tex = mathEl.textContent || '';
+    tex = tex.replace(/\s+/g, ' ').trim();
+    if (!tex) return null;
+    var cls = node.getAttribute('class') || '';
+    var display = /\b(katex-display|math-block)\b/.test(cls) ||
+      node.getAttribute('display') === 'true' ||
+      Boolean(node.querySelector('.katex-display')) ||
+      Boolean(mathEl && mathEl.getAttribute('display') === 'block');
+    return { tex: tex, display: display, mathml: mathEl ? mathTree(mathEl) : null };
+  }
+
+  function mathMarkdown(m) {
+    return m.display ? '$$' + m.tex + '$$' : '$' + m.tex + '$';
+  }
+
+  // The text of a node with each formula replaced by its TeX; display formulas are fenced by DISPLAY_BREAK.
+  function mathAwareText(node) {
+    if (node.nodeType === 3) return node.nodeValue;
+    if (node.nodeType !== 1) return '';
+    var m = isMathRoot(node) ? readMath(node) : null;
+    if (m) return m.display ? DISPLAY_BREAK + mathMarkdown(m) + DISPLAY_BREAK : mathMarkdown(m);
+    return Array.prototype.map.call(node.childNodes, mathAwareText).join('');
+  }
+
+  function hasMath(node) {
+    return isMathRoot(node) || Boolean(node.querySelector(MATH_SELECTOR));
+  }
+
+  function rawText(node) {
+    if (!hasMath(node)) return node.textContent || '';
+    return mathAwareText(node).split(DISPLAY_BREAK).join(' ');
+  }
+
+  // Collapsed text of a block; with keepBreaks, display formulas stand on their own line (Markdown reads them as $$ blocks).
+  function blockText(node, keepBreaks) {
+    if (!hasMath(node)) return (node.textContent || '').replace(/\s+/g, ' ').trim();
+    return mathAwareText(node)
+      .replace(/\s+/g, ' ')
+      .replace(/ ?\uE000 ?/g, keepBreaks ? '\n' : ' ')
+      .trim();
+  }
+
   function extractInlineRuns(elem) {
     var runs = [];
     /* node:coverage ignore next */ // defensive: always called with an element
@@ -176,13 +256,18 @@
         if (t) runs.push({ kind: 'text', text: t });
         return;
       }
+      var math = isMathRoot(child) ? readMath(child) : null;
+      if (math) {
+        runs.push({ kind: 'math', text: mathMarkdown(math), tex: math.tex, display: math.display, mathml: math.mathml });
+        return;
+      }
       if (child.nodeType !== 1 || isNoiseNode(child)) return;
       var tag = child.tagName.toLowerCase();
       if (tag === 'br') {
         runs.push({ kind: 'br' });
         return;
       }
-      var text = (child.textContent || '');
+      var text = rawText(child);
       if (!text.trim()) return;
       if (tag === 'code') {
         runs.push({ kind: 'code', text: text });
@@ -231,7 +316,7 @@
       var isHeader = false;
       Array.prototype.forEach.call(tr.querySelectorAll('th, td'), function (cell) {
         if (cell.tagName.toLowerCase() === 'th') isHeader = true;
-        cells.push((cell.textContent || '').replace(/\s+/g, ' ').trim());
+        cells.push(blockText(cell, false));
       });
       if (cells.some(function (c) { return c.length > 0; })) {
         rows.push({ header: isHeader, cells: cells });
@@ -250,8 +335,14 @@
       if (!node || node.nodeType !== 1 || isNoiseNode(node)) return;
       var tag = node.tagName.toLowerCase();
 
+      var math = isMathRoot(node) ? readMath(node) : null;
+      if (math) {
+        blocks.push({ type: 'math', text: '$$' + math.tex + '$$', tex: math.tex, mathml: math.mathml });
+        return;
+      }
+
       if (/^h[1-6]$/.test(tag)) {
-        var hText = (node.textContent || '').replace(/\s+/g, ' ').trim();
+        var hText = blockText(node, false);
         if (hText) {
           blocks.push({ type: 'heading', level: Number(tag.slice(1)), text: hText });
         }
@@ -280,7 +371,7 @@
       }
 
       if (tag === 'blockquote') {
-        var qText = (node.textContent || '').replace(/\s+/g, ' ').trim();
+        var qText = blockText(node, true);
         if (qText) {
           blocks.push({ type: 'quote', text: qText, runs: extractInlineRuns(node) });
         }
@@ -291,7 +382,7 @@
         var items = [];
         Array.prototype.forEach.call(node.children, function (li) {
           if (!li || li.tagName.toLowerCase() !== 'li') return;
-          var liCloneText = (li.textContent || '').replace(/\s+/g, ' ').trim();
+          var liCloneText = blockText(li, false);
           if (liCloneText) {
             items.push({ text: liCloneText, runs: extractInlineRuns(li) });
           }
@@ -322,7 +413,7 @@
       }
 
       if (tag === 'p') {
-        var pText = (node.textContent || '').replace(/\s+/g, ' ').trim();
+        var pText = blockText(node, true);
         if (pText) {
           blocks.push({ type: 'paragraph', text: pText, runs: extractInlineRuns(node) });
         }
@@ -350,8 +441,8 @@
         });
       } else {
         if ((tag === 'figure' || tag === 'picture') && walkFigureImages(node)) return;
-        var leafText = (node.textContent || '').replace(/\s+/g, ' ').trim();
-        if (leafText.length >= 28) {
+        var leafText = blockText(node, true);
+        if (leafText.length >= 28 || (leafText && hasMath(node))) {
           blocks.push({ type: 'paragraph', text: leafText, runs: extractInlineRuns(node) });
         }
       }
@@ -615,6 +706,28 @@
     };
   }
 
+  function buildMathNode(tree) {
+    var node = document.createElementNS(MATHML_NS, tree.n);
+    Object.keys(tree.a).forEach(function (k) {
+      node.setAttribute(k, tree.a[k]);
+    });
+    tree.c.forEach(function (child) {
+      node.appendChild(typeof child === 'string' ? document.createTextNode(child) : buildMathNode(child));
+    });
+    return node;
+  }
+
+  // Native MathML, which Firefox, Chrome and Edge draw without a network call; the TeX source when the page had none.
+  function renderMath(math, display) {
+    if (!math.mathml) {
+      return el('code', { className: 'cp-math-tex', textContent: display ? '$$' + math.tex + '$$' : '$' + math.tex + '$' });
+    }
+    var node = buildMathNode(math.mathml);
+    node.setAttribute('display', display ? 'block' : 'inline');
+    node.setAttribute('class', 'cp-math');
+    return node;
+  }
+
   function renderRunsInto(targetEl, runs, fallbackText) {
     if (!Array.isArray(runs) || !runs.length) {
       /* node:coverage ignore next */ // defensive: extracted paragraphs, quotes and list items always have text
@@ -624,6 +737,8 @@
     runs.forEach(function (run) {
       if (run.kind === 'br') {
         targetEl.appendChild(document.createElement('br'));
+      } else if (run.kind === 'math') {
+        targetEl.appendChild(renderMath(run, run.display));
       } else if (run.kind === 'code') {
         targetEl.appendChild(el('code', { className: 'cp-inline-code', textContent: run.text }));
       } else if (run.kind === 'strong') {
@@ -679,6 +794,11 @@
         var p = el('p', { className: 'cp-para' });
         renderRunsInto(p, b.runs, b.text);
         frag.appendChild(p);
+        return;
+      }
+
+      if (b.type === 'math') {
+        frag.appendChild(el('div', { className: 'cp-math-block cp-avoid-break' }, [renderMath(b, true)]));
         return;
       }
 
@@ -845,6 +965,12 @@
       '#cleanprint-studio-root .cp-inline-code {',
       '  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em;',
       '  background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; padding: 1px 5px; color: #0f172a;',
+      '}',
+      '#cleanprint-studio-root .cp-math { font-size: 1.05em; }',
+      '#cleanprint-studio-root math.cp-math[display="block"] { margin: 0.6em 0; break-inside: avoid; page-break-inside: avoid; }',
+      '#cleanprint-studio-root .cp-math-block { margin: 0.8em 0; text-align: center; max-width: 100%; }',
+      '#cleanprint-studio-root .cp-math-tex {',
+      '  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em; white-space: pre-wrap;',
       '}',
       '#cleanprint-studio-root .cp-code-block {',
       '  margin: 0.95em 0; border: 1px solid #94a3b8; border-radius: 8px; overflow: hidden;',
@@ -1076,6 +1202,8 @@
         out.push(hashes + ' ' + b.text);
       } else if (b.type === 'paragraph') {
         out.push(b.text);
+      } else if (b.type === 'math') {
+        out.push('$$\n' + b.tex + '\n$$');
       } else if (b.type === 'code') {
         out.push('```' + (b.lang && b.lang !== 'code' ? b.lang : '') + '\n' + b.text + '\n```');
       } else if (b.type === 'quote') {
