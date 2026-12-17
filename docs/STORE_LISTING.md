@@ -1,6 +1,6 @@
 # CleanPrint — store listings (Edge Add-ons, Chrome Web Store, Firefox AMO)
 
-Copy re-read against the code at `v1.1.6` (2026-12-10). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests, the code and the release links in README and docs/ first (README's tag and download links name the packed version; nothing versioned under `releases/latest/download/`, #8), and `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium.
+Copy re-read against the code at `v1.1.7` (2026-12-17). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests, the code and the release links in README and docs/ first (README's tag and download links name the packed version; nothing versioned under `releases/latest/download/`, #8), and `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium.
 
 ## Status
 
@@ -58,12 +58,13 @@ PRIVACY
 ### Notes for certification / reviewers
 
 ```text
-CleanPrint v1.1.6 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
+CleanPrint v1.1.7 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
 
 Test steps
 1. Open any article or a ChatGPT / Claude / Gemini chat, click the CleanPrint toolbar icon, then "Purify Article / AI Chat". The page is replaced by a clean reader with a toolbar (Low-Ink, Images, font size, Print, Export .md, Exit Reader).
 2. "Print / Save PDF" opens the browser's print dialog.
-3. Pro: open Queue Studio from the popup and click "+ Sample Pack" to see a multi-article binder with a table of contents without a licence key.
+3. On first install a local welcome tab opens (extension files only, no network); it never opens on an update or a reload.
+4. Pro: open Queue Studio from the popup and click "+ Sample Pack" to see a multi-article binder with a table of contents without a licence key.
 
 Network
 - Free features make no network requests.
