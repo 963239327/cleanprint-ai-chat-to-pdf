@@ -55,7 +55,9 @@ try {
   const launch = () => chromium.launchPersistentContext(path.join(work, 'profile'), {
     channel: 'chromium',
     headless: true,
-    args: ['--mute-audio', `--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
+    // Nothing resolves but the local server: context.route misses tabs the extension opens with chrome.tabs.create,
+    // so the live practice page loaded (and fetched its icon) once it was deployed.
+    args: ['--mute-audio', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1', `--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
   });
   context = await launch();
   // The store and practice pages are answered locally: nothing leaves the machine.
@@ -104,7 +106,8 @@ try {
   await storePopup.goto(`chrome-extension://${id}/popup.html`);
   await storePopup.locator('#btnPractice').waitFor({ state: 'visible', timeout: 5000 });
   assert.match(await storePopup.locator('#restrictedText').textContent(), /^Extension stores block every extension/);
-  const practiceTab = context.waitForEvent('page', { predicate: (p) => p.url() === PRACTICE_URL, timeout: 10000 });
+  // The blocked host leaves an error page whose URL settles late, so wait for the tab's navigation request instead.
+  const practiceTab = context.waitForEvent('request', { predicate: (r) => r.url() === PRACTICE_URL && r.isNavigationRequest(), timeout: 10000 });
   await storePopup.click('#btnPractice');
   await practiceTab;
 
