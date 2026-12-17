@@ -2,7 +2,8 @@
 /**
  * Real-extension smoke for the Release gate: loads the packed Chromium zip (dist/, from `npm run pack`) unpacked in
  * muted headless Chromium and checks the service worker, popup, options and Queue Studio pages, plus the reader on a
- * local Gemini-style chat page. Fails on any page error or any request that leaves the extension or the local page.
+ * local Gemini-style chat page, the welcome tab of a first install (exactly one) and the popup's practice-chat
+ * offer on an extension store (#20). Fails on any page error or any request that leaves the extension or the local page.
  * Tooling, not product code (D-018). Run: `npm run pack && node tests/e2e-extension.mjs`
  */
 import assert from 'node:assert/strict';
@@ -39,6 +40,8 @@ const CHAT = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>
 const server = http.createServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(CHAT); });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const local = `http://127.0.0.1:${server.address().port}`;
+const PRACTICE_URL = 'https://963239327.github.io/craftleaf-studio/extensions/cleanprint/practice/';
+const STORE_URL = 'https://chromewebstore.google.com/detail/cleanprint-e2e';
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cleanprint-e2e-'));
 const extDir = path.join(work, 'ext');
@@ -49,19 +52,35 @@ const errors = [];
 const outside = [];
 let context;
 try {
-  context = await chromium.launchPersistentContext(path.join(work, 'profile'), {
+  const launch = () => chromium.launchPersistentContext(path.join(work, 'profile'), {
     channel: 'chromium',
     headless: true,
     args: ['--mute-audio', `--disable-extensions-except=${extDir}`, `--load-extension=${extDir}`],
   });
+  context = await launch();
+  // The store and practice pages are answered locally: nothing leaves the machine.
+  const stubbed = [STORE_URL, PRACTICE_URL];
+  for (const url of stubbed) {
+    await context.route(url, (route) => route.fulfill({ status: 200, contentType: 'text/html', body: `<!DOCTYPE html><title>stub</title><p>${url}</p>` }));
+  }
   context.on('request', (req) => {
     const url = req.url();
-    if (!url.startsWith('chrome-extension://') && !url.startsWith(local) && !url.startsWith('data:')) outside.push(url);
+    if (!url.startsWith('chrome-extension://') && !url.startsWith(local) && !url.startsWith('data:') && !stubbed.includes(url)) outside.push(url);
   });
   const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker', { timeout: 15000 }));
   const id = new URL(worker.url()).host;
   const manifest = await worker.evaluate(() => chrome.runtime.getManifest());
   assert.equal(manifest.version, version);
+
+  // First install: one welcome tab with the practice link.
+  const welcome = context.pages().find((p) => p.url().endsWith('/welcome.html')) ||
+    await context.waitForEvent('page', { predicate: (p) => p.url().endsWith('/welcome.html'), timeout: 15000 });
+  await welcome.waitForLoadState('load');
+  welcome.on('pageerror', (e) => errors.push(`welcome: ${e.message}`));
+  assert.equal(await welcome.locator('#practiceLink').getAttribute('href'), PRACTICE_URL);
+  assert.equal(await welcome.locator('.steps li').count(), 3);
+  await new Promise((r) => setTimeout(r, 1000));
+  assert.equal(context.pages().filter((p) => p.url().endsWith('/welcome.html')).length, 1, 'one welcome tab on install');
 
   const open = async (url) => {
     const page = await context.newPage();
@@ -76,6 +95,18 @@ try {
   await popup.waitForTimeout(500);
   assert.match(await popup.locator('#tierBadge').textContent(), /FREE/);
   await popup.close();
+
+  // On a store tab the popup explains the block and opens the practice chat. The popup reads the active tab, which a
+  // test cannot make a store tab with activeTab only, so this one popup sees a stubbed tabs.query answer.
+  const storePopup = await context.newPage();
+  storePopup.on('pageerror', (e) => errors.push(`store popup: ${e.message}`));
+  await storePopup.addInitScript((url) => { chrome.tabs.query = (_info, cb) => cb([{ id: 1, url }]); }, STORE_URL);
+  await storePopup.goto(`chrome-extension://${id}/popup.html`);
+  await storePopup.locator('#btnPractice').waitFor({ state: 'visible', timeout: 5000 });
+  assert.match(await storePopup.locator('#restrictedText').textContent(), /^Extension stores block every extension/);
+  const practiceTab = context.waitForEvent('page', { predicate: (p) => p.url() === PRACTICE_URL, timeout: 10000 });
+  await storePopup.click('#btnPractice');
+  await practiceTab;
 
   const options = await open(`chrome-extension://${id}/options.html`);
   await options.close();
@@ -98,9 +129,12 @@ try {
   }), ['visible', 'rgba(0, 0, 0, 0)', 'pre-wrap'], 'the page lock and its pre/code styles do not reach the reader (#11, #12)');
   await chat.close();
 
+  // No restart check: Chromium reinstalls a --load-extension build on every launch (reason "install"), and
+  // chrome.runtime.reload() blocks it; tests/background.test.mjs covers that only "install" opens the tab.
+
   assert.deepEqual(errors, [], 'no page errors');
   assert.deepEqual(outside, [], 'no request leaves the extension or the local page');
-  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); popup, options, Queue Studio and the Gemini reader work; 0 errors, 0 outside requests`);
+  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio and the Gemini reader work; 0 errors, 0 outside requests`);
 } finally {
   await context?.close();
   server.close();

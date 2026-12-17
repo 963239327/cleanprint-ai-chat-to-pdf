@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Welcome to CleanPrint</title>
+  <link rel="icon" href="icons/icon48.png" type="image/png" />
+  <link rel="stylesheet" href="welcome.css" />
+</head>
+<body>
+  <main class="wrap">
+    <header class="hero">
+      <img src="icons/icon128.png" width="64" height="64" alt="" />
+      <div class="hero-text">
+        <h1 data-i18n="heading">CleanPrint is ready</h1>
+        <p data-i18n="lead">Turn an AI chat or a web article into a clean PDF in two clicks.</p>
+      </div>
+      <button type="button" class="lang-btn" id="langBtn" lang="zh">中文</button>
+    </header>
+
+    <ol class="steps">
+      <li>
+        <strong data-i18n="pinTitle">Pin CleanPrint.</strong>
+        <span id="pinText" data-i18n="pinChromium">Click the puzzle-piece icon in the toolbar, then the pin next to CleanPrint, so its icon stays in reach.</span>
+      </li>
+      <li>
+        <strong data-i18n="openTitle">Open an AI chat or an article.</strong>
+        <span data-i18n="openText">Any AI conversation, blog post or documentation page works. No chat at hand? Practise on a made-up one with a code block, a table and a formula.</span>
+        <a id="practiceLink" class="btn" target="_blank" rel="noopener" data-i18n="practiceBtn">Try it on a sample chat</a>
+      </li>
+      <li>
+        <strong data-i18n="printTitle">Purify, then save the PDF.</strong>
+        <span data-i18n="printText">Click the CleanPrint icon and press Purify Article / AI Chat to see the clean page. Then press Instant Print / Save Vector PDF and choose Save as PDF as the printer.</span>
+      </li>
+    </ol>
+
+    <p class="note" data-i18n="limitsNote">Browser pages (such as chrome:// or about:) and the extension stores block every extension: use any regular website.</p>
+    <p class="note">
+      <span data-i18n="privacyNote">Everything runs in your browser: no account, no upload, no tracking.</span>
+      <button type="button" class="link-btn" id="optionsBtn" data-i18n="optionsLink">Settings &amp; Privacy</button>
+    </p>
+    <p class="note pro" data-i18n="proNote">Pro, a one-time key, adds a multi-tab PDF queue with a table of contents and four print themes.</p>
+  </main>
+
+  <script src="pages.js"></script>
+  <script src="welcome.js"></script>
+</body>
+</html>

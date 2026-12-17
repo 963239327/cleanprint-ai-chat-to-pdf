@@ -48,6 +48,8 @@
       optionsLink: 'Settings & Privacy',
       privacyFooter: 'Zero cloud uploads · Runs 100% offline in your browser',
       restrictedMsg: 'Browser internal page detected. Switch to any web article, GitHub doc, or AI chat (ChatGPT / Claude / Copilot) to purify & print.',
+      storeMsg: 'Extension stores block every extension. Open an AI chat or an article, or try the sample chat.',
+      practiceBtn: 'Try it on a sample chat →',
       proRequiredHint: 'Paste your {price} Gumroad License Key below to unlock Multi-Tab Queue & Pro Themes.',
       clippedOk: 'Clipped to Print Queue! Total items: ',
       clippedSelOk: 'Clipped highlighted selection! Total items: ',
@@ -87,6 +89,8 @@
       optionsLink: '偏好与隐私说明',
       privacyFooter: '零云端上传 · 100% 浏览器纯本地离线处理',
       restrictedMsg: '当前为浏览器系统内置页。请切换到任意网页文章、GitHub 文档或 ChatGPT / Claude / Copilot 对话页使用。',
+      storeMsg: '扩展商店页面不允许任何扩展运行。请打开一个 AI 对话或文章页，或先用示例对话试试。',
+      practiceBtn: '用示例对话试试 →',
       proRequiredHint: '请在下方粘贴 Gumroad 订单回执上的 License Key 解锁跨标签合并队列与专业主题。',
       clippedOk: '已加入合并打印队列！当前共 ',
       clippedSelOk: '已截取选中内容入队！当前共 ',
@@ -100,6 +104,7 @@
     isPro: false,
     activeTabId: null,
     canScriptTab: false,
+    onStorePage: false,
     readerActive: false,
     queueCount: 0,
     settings: {
@@ -153,13 +158,6 @@
         resolve(null);
       }
     });
-  }
-
-  function isScriptableUrl(url) {
-    if (!url) return false;
-    if (/^(chrome|edge|about|moz-extension|chrome-extension|view-source):/i.test(url)) return false;
-    if (/^https?:\/\/(chromewebstore\.google\.com|microsoftedge\.microsoft\.com\/addons|addons\.mozilla\.org)/i.test(url)) return false;
-    return /^(https?|file):/i.test(url);
   }
 
   function ensurePurifierInjected(tabId) {
@@ -258,7 +256,22 @@
         node.textContent = t(key);
       }
     });
-    document.getElementById('restrictedText').textContent = t('restrictedMsg');
+    document.getElementById('restrictedText').textContent = t(restrictedKey());
+  }
+
+  // On an extension store the popup offers the practice chat instead (#20).
+  function restrictedKey() {
+    return uiState.onStorePage ? 'storeMsg' : 'restrictedMsg';
+  }
+
+  function showRestricted(tab) {
+    uiState.canScriptTab = false;
+    uiState.onStorePage = Boolean(tab && root.CleanPrintPages.isStorePage(tab.url));
+    document.getElementById('restrictedText').textContent = t(restrictedKey());
+    document.getElementById('btnPractice').classList.toggle('hidden', !uiState.onStorePage);
+    document.getElementById('restrictedBanner').classList.remove('hidden');
+    document.getElementById('btnPurify').disabled = true;
+    document.getElementById('btnPrint').disabled = true;
   }
 
   function syncProVisualState() {
@@ -399,25 +412,24 @@
 
       syncProVisualState();
 
-      if (tab && tab.id && isScriptableUrl(tab.url || '')) {
+      if (tab && tab.id && root.CleanPrintPages.isScriptableUrl(tab.url || '')) {
         uiState.activeTabId = tab.id;
         uiState.canScriptTab = true;
         callTabPurifier('getStatus').then(function (status) {
           if (status) {
             renderStatusMetrics(status);
           } else {
-            uiState.canScriptTab = false;
-            document.getElementById('restrictedBanner').classList.remove('hidden');
-            document.getElementById('btnPurify').disabled = true;
-            document.getElementById('btnPrint').disabled = true;
+            showRestricted(null);
           }
         });
       } else {
-        uiState.canScriptTab = false;
-        document.getElementById('restrictedBanner').classList.remove('hidden');
-        document.getElementById('btnPurify').disabled = true;
-        document.getElementById('btnPrint').disabled = true;
+        showRestricted(tab);
       }
+    });
+
+    document.getElementById('btnPractice').addEventListener('click', function () {
+      api.tabs.create({ url: root.CleanPrintPages.PRACTICE_URL });
+      window.close();
     });
 
     document.getElementById('langBtn').addEventListener('click', function () {
@@ -486,7 +498,7 @@
         return;
       }
       if (!uiState.canScriptTab) {
-        showQueueFeedback(t('restrictedMsg'), true);
+        showQueueFeedback(t(restrictedKey()), true);
         return;
       }
       callTabPurifier('extractClip', true).then(function (res) {
@@ -555,8 +567,4 @@
       initPopup();
     }
   }
-
-  root.__CleanPrintPopup = {
-    isScriptableUrl: isScriptableUrl
-  };
 })(typeof window !== 'undefined' ? window : globalThis);

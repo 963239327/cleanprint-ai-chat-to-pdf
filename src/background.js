@@ -91,8 +91,12 @@
 
   if (api && api.runtime) {
     if (api.runtime.onInstalled) {
-      api.runtime.onInstalled.addListener(function () {
+      api.runtime.onInstalled.addListener(function (details) {
         updateQueueBadge();
+        // First install only (#20): never on an update, an extension reload or a browser update.
+        if (details && details.reason === 'install') {
+          api.tabs.create({ url: api.runtime.getURL('welcome.html') });
+        }
       });
     }
     if (api.runtime.onStartup) {

@@ -33,6 +33,21 @@ test('the badge shows the queue size when the browser starts or the extension is
   assert.deepEqual(badgeTexts(api), ['3', '3']);
 });
 
+test('only a first install opens the welcome page, never an update or a reload (#20)', async () => {
+  const api = createExtensionApi();
+  startWorker(api);
+
+  api.runtime.onInstalled.dispatch({ reason: 'update', previousVersion: '1.1.5' });
+  api.runtime.onInstalled.dispatch({ reason: 'chrome_update' });
+  api.runtime.onInstalled.dispatch();
+  await flush();
+  assert.deepEqual(callsTo(api, 'tabs.create'), []);
+
+  api.runtime.onInstalled.dispatch({ reason: 'install' });
+  await flush();
+  assert.deepEqual(callsTo(api, 'tabs.create'), [[{ url: 'chrome-extension://cleanprint-test/welcome.html' }]]);
+});
+
 test('the badge is capped at 99+ and cleared for an empty or corrupted queue', async () => {
   const api = createExtensionApi({ storage: { [QUEUE]: clips(120) } });
   const bg = startWorker(api);

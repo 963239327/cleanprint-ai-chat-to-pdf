@@ -63,6 +63,7 @@ async function openPopup({
   if (sdk) popup.window.CraftLeafSDK = sdk;
   if (language !== undefined) Object.defineProperty(popup.window, 'navigator', { value: { language }, configurable: true });
   beforeLoad?.(ctx);
+  popup.load('pages.js');
   popup.load('popup.js');
   if (settle) await flush();
 
@@ -155,11 +156,14 @@ test('settings changes on a page the popup cannot script are only saved', async 
   assert.equal(callsTo(p.api, 'scripting.executeScript').length, 0);
 });
 
-test('browser pages, store pages and tabs without a URL cannot be purified', async () => {
+const PRACTICE_URL = 'https://963239327.github.io/craftleaf-studio/extensions/cleanprint/practice/';
+const STORE_MSG = 'Extension stores block every extension. Open an AI chat or an article, or try the sample chat.';
+const practiceShown = (p) => !p.$('btnPractice').classList.contains('hidden');
+
+test('browser pages and tabs without a URL cannot be purified', async () => {
   for (const tab of [
     { id: 1, url: 'chrome://settings/' },
-    { id: 2, url: 'https://chromewebstore.google.com/detail/x' },
-    { id: 3, url: 'https://addons.mozilla.org/en-US/firefox/' },
+    { id: 3, url: 'about:addons' },
     { id: 4 },
     { url: 'https://blog.example/post' },
     null,
@@ -167,21 +171,47 @@ test('browser pages, store pages and tabs without a URL cannot be purified', asy
     const p = await openPopup({ tab });
     assert.equal(p.restricted(), true, JSON.stringify(tab));
     assert.equal(p.text('restrictedText'), 'Browser internal page detected. Switch to any web article, GitHub doc, or AI chat (ChatGPT / Claude / Copilot) to purify & print.');
+    assert.equal(practiceShown(p), false, JSON.stringify(tab));
     assert.equal(callsTo(p.api, 'scripting.executeScript').length, 0);
   }
 });
 
-test('isScriptableUrl allows web and file pages only', async () => {
+test('on an extension store the popup explains why and offers the practice chat (#20)', async () => {
+  for (const url of ['https://chromewebstore.google.com/detail/x', 'https://chrome.google.com/webstore/detail/x',
+    'https://microsoftedge.microsoft.com/addons/detail/x', 'https://addons.mozilla.org/en-US/firefox/']) {
+    const p = await openPopup({ tab: { id: 2, url } });
+    assert.equal(p.restricted(), true, url);
+    assert.equal(p.text('restrictedText'), STORE_MSG, url);
+    assert.equal(practiceShown(p), true, url);
+    assert.equal(p.text('btnPractice'), 'Try it on a sample chat →');
+    assert.equal(callsTo(p.api, 'scripting.executeScript').length, 0);
+  }
+
+  const p = await openPopup({ tab: { id: 2, url: 'https://chromewebstore.google.com/detail/x' } });
+  await p.click('btnPractice');
+  assert.deepEqual(callsTo(p.api, 'tabs.create'), [[{ url: PRACTICE_URL }]]);
+  assert.equal(p.popup.closedCount, 1, 'the popup closes once the practice tab opens');
+
+  await p.click('langBtn');
+  assert.equal(p.text('restrictedText'), '扩展商店页面不允许任何扩展运行。请打开一个 AI 对话或文章页，或先用示例对话试试。');
+  assert.equal(p.text('btnPractice'), '用示例对话试试 →');
+});
+
+test('isScriptableUrl allows web and file pages only; isStorePage names the extension stores', async () => {
   const p = await openPopup({ tab: null });
-  const { isScriptableUrl } = p.popup.window.__CleanPrintPopup;
+  const { isScriptableUrl, isStorePage } = p.popup.window.CleanPrintPages;
   for (const url of ['https://blog.example/post', 'http://localhost:8080/', 'file:///Users/me/notes.html']) {
     assert.equal(isScriptableUrl(url), true, url);
   }
   for (const url of ['', undefined, 'chrome://newtab/', 'edge://settings', 'about:blank', 'moz-extension://x/popup.html',
     'chrome-extension://x/popup.html', 'view-source:https://a.example', 'https://microsoftedge.microsoft.com/addons/detail/x',
-    'ftp://files.example/a', 'data:text/html,hi']) {
+    'ftp://files.example/a', 'data:text/html,hi', 'https://chrome.google.com/webstore']) {
     assert.equal(isScriptableUrl(url), false, String(url));
   }
+  for (const url of [undefined, '', 'https://chrome.google.com/search', 'https://addons.mozilla.org.example/', 'https://microsoftedge.microsoft.com/en-us']) {
+    assert.equal(isStorePage(url), false, String(url));
+  }
+  assert.equal(isStorePage('https://addons.mozilla.org'), true);
 });
 
 test('a tab that refuses script injection is treated as restricted', async () => {
@@ -489,6 +519,9 @@ test('Clip Tab explains why nothing was clipped', async () => {
   const restricted = await openPopup({ sdk: createSdk({ unlocked: true }), tab: { id: 2, url: 'edge://settings' } });
   await restricted.click('btnClipTab');
   assert.equal(restricted.feedback()[0], 'Browser internal page detected. Switch to any web article, GitHub doc, or AI chat (ChatGPT / Claude / Copilot) to purify & print.');
+  const store = await openPopup({ sdk: createSdk({ unlocked: true }), tab: { id: 2, url: 'https://microsoftedge.microsoft.com/addons/detail/x' } });
+  await store.click('btnClipTab');
+  assert.equal(store.feedback()[0], STORE_MSG);
 
   const blank = await openPopup({ sdk: createSdk({ unlocked: true }), tabBody: '<div></div>' });
   await blank.click('btnClipTab');
@@ -621,10 +654,11 @@ test('while the popup is still loading, setup waits for DOMContentLoaded', async
   assert.equal(p.text('queueCountBadge'), '2');
 });
 
-test('evaluated without a page (no window or document) only the URL check is exposed', () => {
+test('evaluated without a page (no window or document) the popup does nothing; the URL checks still load', () => {
   const api = createExtensionApi();
   const realm = createRealm({ chrome: api });
+  runScript('pages.js', realm);
   runScript('popup.js', realm);
-  assert.equal(realm.__CleanPrintPopup.isScriptableUrl('https://a.example/'), true);
+  assert.equal(realm.CleanPrintPages.isScriptableUrl('https://a.example/'), true);
   assert.deepEqual(api.calls, []);
 });
