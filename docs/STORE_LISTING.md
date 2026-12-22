@@ -6,11 +6,11 @@ Copy re-read against the code at `v1.1.7` (2026-12-17). Package: `npm run pack` 
 
 | Store | Id | Version | Status |
 | --- | --- | --- | --- |
-| Firefox AMO | `cleanprint-ai-chat-to-pdf` | 1.1.6 live (version id 6839604, public API 2026-12-10 15:00 PT) | Title, summary and description are the copy below (description updated 2026-12-10, #7) |
-| Microsoft Edge Add-ons | Product ID `a77ccfdc-bce3-4231-9a3b-09fe4b27c6ec` · Store ID `0RDCKDRKNLTC` · CRX `niahhcohdbfbndndfabaffkojngfldag` | 1.1.5 live (public product API, 2026-12-10 15:00 PT) | 1.1.6 submitted 2026-12-10 by API v1.1 (submission 1152921505702672077) with the Partner Center description set to the copy below (saved and read back, #7) |
-| Chrome Web Store | Item `hhddimollfaefjikonpjepfbnnoomejb` | 1.1.6 live (API v2 `PUBLISHED`, public page 2026-12-10 15:00 PT) | Title is the copy below (#9); the dashboard description was set to the copy below and submitted for review on 2026-12-10, publishing on approval |
+| Firefox AMO | `cleanprint-ai-chat-to-pdf` | 1.1.7 live (version id 6879918, public API 2026-12-21) | Title, summary and description are the copy below (description updated 2026-12-10, #7) |
+| Microsoft Edge Add-ons | Product ID `a77ccfdc-bce3-4231-9a3b-09fe4b27c6ec` · Store ID `0RDCKDRKNLTC` · CRX `niahhcohdbfbndndfabaffkojngfldag` | 1.1.7 live (public product API, 2026-12-21) | Submitted 2026-12-17 by API v1.1 (submission 1152921505702752377); the Partner Center description is the copy below (#7) |
+| Chrome Web Store | Item `hhddimollfaefjikonpjepfbnnoomejb` | Unpublished 2026-12-20 (was 1.1.7 live from 2026-12-18) | Taken down to free the publisher's second published-item slot for PasteShield; existing installs keep working, the 1.1.7 draft stays in the dashboard. Republishing is the owner's call (it takes PasteShield's or RedacStep's slot). Chrome users load the unpacked release zip (README, #21) |
 
-Link a store from the README only once its listing answers HTTP 200.
+Link a store from the README only once its listing answers HTTP 200, and drop the link when the listing goes away: `npm run pack` fails on any link to the unpublished Chrome item in README, docs/ or src/ (#21).
 
 ## Listing
 

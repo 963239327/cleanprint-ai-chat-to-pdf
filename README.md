@@ -64,10 +64,10 @@ Anyone who has tried to **export ChatGPT to PDF without cut off code blocks** or
 Install the signed add-on directly from Mozilla Add-ons:
 👉 **[CleanPrint on Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/cleanprint-ai-chat-to-pdf/)**
 
-*(Also live on the [Chrome Web Store](https://chromewebstore.google.com/detail/hhddimollfaefjikonpjepfbnnoomejb) and [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/niahhcohdbfbndndfabaffkojngfldag); each store rolls out a new version when its review passes. To install a file instead, use [`cleanprint-studio-firefox-amo-v1.1.7.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.7/cleanprint-studio-firefox-amo-v1.1.7.zip) from [Releases (`v1.1.7`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.7) or your Gumroad buyer ZIP.)*
+*(Also live on [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/niahhcohdbfbndndfabaffkojngfldag); each store rolls out a new version when its review passes. To install a file instead, use [`cleanprint-studio-firefox-amo-v1.1.7.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.7/cleanprint-studio-firefox-amo-v1.1.7.zip) from [Releases (`v1.1.7`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.7) or your Gumroad buyer ZIP.)*
 
 ### Option 2: Install on Chrome, Microsoft Edge, Brave & Arc (`v1.1.7`)
-Install from the [Chrome Web Store](https://chromewebstore.google.com/detail/hhddimollfaefjikonpjepfbnnoomejb) or [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/niahhcohdbfbndndfabaffkojngfldag), or load the unpacked Manifest V3 release in 20 seconds:
+On Microsoft Edge, install from [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/niahhcohdbfbndndfabaffkojngfldag). CleanPrint is no longer on the Chrome Web Store (unpublished on 2026-12-20; existing installs keep working), so on Chrome, Brave and Arc load the unpacked Manifest V3 release in 20 seconds:
 1. Download **[`cleanprint-studio-edge-chromium-v1.1.7.zip`](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/download/v1.1.7/cleanprint-studio-edge-chromium-v1.1.7.zip)** from [GitHub Releases (`v1.1.7`)](https://github.com/963239327/cleanprint-ai-chat-to-pdf/releases/tag/v1.1.7) and unzip it to a local folder (or clone this repo and select the `./src` directory).
 2. Open your extensions management page:
    - **Chrome**: `chrome://extensions`

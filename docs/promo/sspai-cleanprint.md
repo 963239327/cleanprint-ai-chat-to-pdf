@@ -102,7 +102,7 @@ generator: "CleanPrint Studio v1.1.0"
 ## 下载
 
 - Firefox 附加组件：<https://addons.mozilla.org/zh-CN/firefox/addon/cleanprint-ai-chat-to-pdf/?utm_source=sspai&utm_medium=article&utm_campaign=cleanprint-sspai-1>
-- Chrome 应用商店：<https://chromewebstore.google.com/detail/hhddimollfaefjikonpjepfbnnoomejb?utm_source=sspai&utm_medium=article&utm_campaign=cleanprint-sspai-1>
+- Chrome：已不在 Chrome 应用商店上架，可从 GitHub Releases 下载 `cleanprint-studio-edge-chromium` 压缩包，解压后在 `chrome://extensions` 打开“开发者模式”，点“加载已解压的扩展程序”。
 - Microsoft Edge 加载项：<https://microsoftedge.microsoft.com/addons/detail/niahhcohdbfbndndfabaffkojngfldag?utm_source=sspai&utm_medium=article&utm_campaign=cleanprint-sspai-1>
 - 源代码（GitHub）：<https://github.com/963239327/cleanprint-ai-chat-to-pdf?utm_source=sspai&utm_medium=article&utm_campaign=cleanprint-sspai-1>
 

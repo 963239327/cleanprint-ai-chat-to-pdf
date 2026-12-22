@@ -104,6 +104,12 @@ for (const rel of docs) {
   }
 }
 
+// Dead store listings (#21): the Chrome Web Store item was unpublished on 2026-12-20, so nothing may link it.
+const DEAD_LINK = /(?:chromewebstore\.google\.com\/detail|chrome\.google\.com\/webstore\/detail)\/(?:[^/\s)"'`]+\/)?hhddimollfaefjikonpjepfbnnoomejb/i;
+const linkSources = ['README.md', ...fs.readdirSync(path.join(ROOT, 'docs'), { recursive: true }).filter((f) => f.endsWith('.md')).map((f) => `docs/${f}`),
+  ...files.map((f) => path.relative(ROOT, f)).filter((rel) => /\.(js|html|json|css)$/.test(rel))];
+for (const rel of linkSources) if (DEAD_LINK.test(read(path.join(ROOT, rel)))) fail(`${rel}: links the unpublished Chrome Web Store item; link Edge, AMO or the release zip instead (#21)`);
+
 if (problems.length) {
   console.error(`❌ pack audit failed:\n - ${problems.join('\n - ')}`);
   process.exit(1);
