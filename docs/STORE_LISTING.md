@@ -1,6 +1,6 @@
 # CleanPrint — store listings (Edge Add-ons, Chrome Web Store, Firefox AMO)
 
-Copy re-read against the code at `v1.1.7` (2026-12-17). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests, the code and the release links in README and docs/ first (README's tag and download links name the packed version; nothing versioned under `releases/latest/download/`, #8), and `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium.
+Copy re-read against the code at `v1.1.8` (2026-12-23). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests, the code and the release links in README and docs/ first (README's tag and download links name the packed version; nothing versioned under `releases/latest/download/`, #8), and `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium.
 
 ## Status
 
@@ -93,7 +93,7 @@ PRO（US$5.99，在 Gumroad 一次性购买终身密钥）
 ### Notes for certification / reviewers
 
 ```text
-CleanPrint v1.1.7 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
+CleanPrint v1.1.8 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
 
 Test steps
 1. Open any article or a ChatGPT / Claude / Gemini chat, click the CleanPrint toolbar icon, then "Purify Article / AI Chat". The page is replaced by a clean reader with a toolbar (Low-Ink, Images, font size, Print, Export .md, Export .docx, Exit Reader).
