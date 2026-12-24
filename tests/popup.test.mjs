@@ -5,6 +5,7 @@ import { createExtensionApi, callsTo, deliverMessage } from './helpers/extension
 import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
 import { ARTICLE } from './helpers/fixtures.mjs';
 import { accessibleName, unnamedControls } from './helpers/a11y.mjs';
+import { englishWords } from './helpers/i18n.mjs';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -321,6 +322,32 @@ test('switching the language while the reader is open keeps the restore label', 
   assert.equal(p.text('btnPurifyLabel'), '退出净版 · 恢复原网页');
 });
 
+test('中文 reaches the page language, the status line and the reader toolbar, and is not saved with the settings (#29)', async () => {
+  const zh = await openPopup({ storage: { [LANG]: 'zh' }, studio: fakeStudio({ active: false, platform: 'ChatGPT', pageType: 'ai-chat' }) });
+  assert.equal(zh.popup.document.documentElement.lang, 'zh-CN');
+  assert.equal(zh.text('statusPlatform'), 'ChatGPT · AI 问答已就绪');
+  assert.deepEqual(englishWords(zh.popup.document), ['EN'], 'only the switch back to English');
+  assert.equal(zh.text('tierBadge'), '免费版');
+
+  const p = await openPopup();
+  assert.equal(p.popup.document.documentElement.lang, 'en');
+  assert.equal(p.text('statusPlatform'), 'Web Article · Local Mode');
+  await p.click('btnPurify');
+  const buttons = () => [...p.tabPage.document.querySelectorAll('.cp-toolbar button')].map((b) => b.textContent);
+  assert.equal(buttons().at(-1), 'Exit Reader');
+
+  await p.click('langBtn');
+  assert.equal(p.popup.document.documentElement.lang, 'zh-CN');
+  assert.equal(p.text('statusPlatform'), 'Web Article · 本地模式');
+  assert.equal(buttons().at(-1), '退出阅读模式', 'the open reader follows the switch');
+  await p.change('chkLowInk', 'checked', false);
+  assert.equal('lang' in p.api.data[SETTINGS], false);
+
+  const zh2 = await openPopup({ storage: { [LANG]: 'zh' } });
+  await zh2.click('btnPurify');
+  assert.equal([...zh2.tabPage.document.querySelectorAll('.cp-toolbar button')].at(-1).textContent, '退出阅读模式');
+});
+
 test('every control has a name, in the chosen language (#30)', async () => {
   const p = await openPopup();
   assert.deepEqual(unnamedControls(p.popup.document), []);
@@ -575,6 +602,10 @@ test('Clip Tab explains why nothing was clipped', async () => {
     assert.equal(odd.feedback()[0], 'Could not extract readable blocks from this tab.');
   }
   assert.equal(blank.api.data[QUEUE], undefined);
+
+  const zh = await openPopup({ sdk: createSdk({ unlocked: true }), tabBody: '<div></div>', storage: { [LANG]: 'zh' } });
+  await zh.click('btnClipTab');
+  assert.equal(zh.feedback()[0], '无法从此标签页提取可读内容。');
 });
 
 test('after unlocking in the popup, + Queue PDF in the reader queues the page through the background', async () => {

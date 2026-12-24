@@ -59,12 +59,14 @@ test('normalizeSettings clamps the font size and keeps Pro options for Pro users
   const { normalizeSettings } = openTab().studio;
   const free = (raw) => plain(normalizeSettings(raw, false));
 
-  assert.deepEqual(free(undefined), { lowInk: true, hideImages: false, fontSize: 12, theme: 'standard', removeHeaderFooter: false });
-  assert.deepEqual(free({ lowInk: 0, hideImages: 'yes', fontSize: '13.3' }), { lowInk: false, hideImages: true, fontSize: 13.5, theme: 'standard', removeHeaderFooter: false });
+  assert.deepEqual(free(undefined), { lowInk: true, hideImages: false, fontSize: 12, theme: 'standard', removeHeaderFooter: false, lang: 'en' });
+  assert.deepEqual(free({ lowInk: 0, hideImages: 'yes', fontSize: '13.3' }), { lowInk: false, hideImages: true, fontSize: 13.5, theme: 'standard', removeHeaderFooter: false, lang: 'en' });
   assert.equal(free({ fontSize: 'big' }).fontSize, 10);
   assert.equal(free({ fontSize: 4 }).fontSize, 10);
   assert.equal(free({ fontSize: 40 }).fontSize, 17);
-  assert.deepEqual(free({ theme: 'booklet-2up', removeHeaderFooter: true }), { lowInk: true, hideImages: false, fontSize: 12, theme: 'standard', removeHeaderFooter: false });
+  assert.deepEqual(free({ theme: 'booklet-2up', removeHeaderFooter: true }), { lowInk: true, hideImages: false, fontSize: 12, theme: 'standard', removeHeaderFooter: false, lang: 'en' });
+  assert.equal(free({ lang: 'zh' }).lang, 'zh');
+  assert.equal(free({ lang: 'fr' }).lang, 'en', 'unknown languages fall back to English');
   assert.equal(free({ theme: 'my-custom' }).theme, 'my-custom', 'only the four Pro themes are locked');
 
   const pro = plain(normalizeSettings({ theme: 'booklet-2up', removeHeaderFooter: 1 }, true));

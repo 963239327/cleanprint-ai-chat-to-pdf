@@ -128,6 +128,48 @@
     }
   }
 
+  // The reader toolbar speaks the popup's language, passed in as settings.lang (#29).
+  var TOOLBAR_I18N = {
+    en: {
+      toolbar: 'CleanPrint Controls',
+      lowInkOn: 'Eco Low-Ink: ON',
+      lowInkOff: 'Eco Low-Ink: OFF',
+      imagesHidden: 'Images: Hidden',
+      imagesShown: 'Images: Shown',
+      queuePro: '+ Queue PDF',
+      queueLocked: '+ Queue (Pro)',
+      unlockHint: 'Unlock Pro in toolbar icon',
+      queued: 'Queued ({count})',
+      exportMd: 'Export .md',
+      savedMd: 'Saved .md!',
+      exportDocx: 'Export .docx',
+      savedDocx: 'Saved .docx!',
+      print: 'Print / Save Vector PDF',
+      exit: 'Exit Reader'
+    },
+    zh: {
+      toolbar: 'CleanPrint 控制栏',
+      lowInkOn: '省墨模式：开',
+      lowInkOff: '省墨模式：关',
+      imagesHidden: '图片：已隐藏',
+      imagesShown: '图片：显示',
+      queuePro: '+ 加入打印队列',
+      queueLocked: '+ 加入队列 (Pro)',
+      unlockHint: '请点工具栏里的 CleanPrint 图标解锁 Pro',
+      queued: '已加入队列（{count}）',
+      exportMd: '导出 .md',
+      savedMd: '已保存 .md！',
+      exportDocx: '导出 .docx',
+      savedDocx: '已保存 .docx！',
+      print: '打印 / 导出矢量 PDF',
+      exit: '退出阅读模式'
+    }
+  };
+
+  function tr(key) {
+    return TOOLBAR_I18N[state.settings.lang === 'zh' ? 'zh' : 'en'][key];
+  }
+
   function normalizeSettings(raw, isPro) {
     var merged = Object.assign({}, DEFAULT_SETTINGS, raw || {});
     var fs = Number(merged.fontSize);
@@ -136,6 +178,7 @@
     merged.fontSize = Math.round(fs * 2) / 2;
     merged.lowInk = Boolean(merged.lowInk);
     merged.hideImages = Boolean(merged.hideImages);
+    merged.lang = merged.lang === 'zh' ? 'zh' : 'en';
     if (!isPro) {
       if (PRO_THEMES[merged.theme]) {
         merged.theme = 'standard';
@@ -1082,17 +1125,24 @@
     var lowInkBtn = rootOverlay.querySelector('[data-cp-btn="lowInk"]');
     if (lowInkBtn) {
       lowInkBtn.className = 'cp-tb-btn' + (state.settings.lowInk ? ' cp-tb-active' : '');
-      lowInkBtn.textContent = state.settings.lowInk ? 'Eco Low-Ink: ON' : 'Eco Low-Ink: OFF';
+      lowInkBtn.textContent = tr(state.settings.lowInk ? 'lowInkOn' : 'lowInkOff');
     }
     var imgBtn = rootOverlay.querySelector('[data-cp-btn="hideImages"]');
     if (imgBtn) {
       imgBtn.className = 'cp-tb-btn' + (state.settings.hideImages ? ' cp-tb-active' : '');
-      imgBtn.textContent = state.settings.hideImages ? 'Images: Hidden' : 'Images: Shown';
+      imgBtn.textContent = tr(state.settings.hideImages ? 'imagesHidden' : 'imagesShown');
     }
     var fsLabel = rootOverlay.querySelector('[data-cp-label="fontSize"]');
     if (fsLabel) {
       fsLabel.textContent = state.settings.fontSize + 'pt';
     }
+    Array.prototype.forEach.call(rootOverlay.querySelectorAll('[data-cp-i18n]'), function (node) {
+      node.textContent = tr(node.getAttribute('data-cp-i18n'));
+    });
+    var queueBtn = rootOverlay.querySelector('[data-cp-btn="queue"]');
+    if (queueBtn) queueBtn.textContent = tr(state.isPro ? 'queuePro' : 'queueLocked');
+    var bar = rootOverlay.querySelector('.cp-toolbar');
+    if (bar) bar.setAttribute('aria-label', tr('toolbar'));
   }
 
   function buildToolbar(parsed) {
@@ -1102,7 +1152,7 @@
       type: 'button',
       'data-cp-btn': 'lowInk',
       className: 'cp-tb-btn' + (state.settings.lowInk ? ' cp-tb-active' : ''),
-      textContent: state.settings.lowInk ? 'Eco Low-Ink: ON' : 'Eco Low-Ink: OFF',
+      textContent: tr(state.settings.lowInk ? 'lowInkOn' : 'lowInkOff'),
       onClick: function () {
         state.settings.lowInk = !state.settings.lowInk;
         applyRootAttributes(document.getElementById('cleanprint-studio-root'));
@@ -1113,7 +1163,7 @@
       type: 'button',
       'data-cp-btn': 'hideImages',
       className: 'cp-tb-btn' + (state.settings.hideImages ? ' cp-tb-active' : ''),
-      textContent: state.settings.hideImages ? 'Images: Hidden' : 'Images: Shown',
+      textContent: tr(state.settings.hideImages ? 'imagesHidden' : 'imagesShown'),
       onClick: function () {
         state.settings.hideImages = !state.settings.hideImages;
         applyRootAttributes(document.getElementById('cleanprint-studio-root'));
@@ -1148,17 +1198,18 @@
     var clipBtn = el('button', {
       type: 'button',
       className: 'cp-tb-btn',
-      textContent: state.isPro ? '+ Queue PDF' : '+ Queue (Pro)',
+      'data-cp-btn': 'queue',
+      textContent: tr(state.isPro ? 'queuePro' : 'queueLocked'),
       onClick: function () {
         if (!state.isPro) {
-          clipFeedback.textContent = 'Unlock Pro in toolbar icon';
+          clipFeedback.textContent = tr('unlockHint');
           return;
         }
         if (api && api.runtime && api.runtime.sendMessage) {
           var clipObj = buildClipObject(parsed);
           api.runtime.sendMessage({ type: 'APPEND_CLIP_FROM_PAGE', clip: clipObj }, function (res) {
             if (res && res.ok) {
-              clipFeedback.textContent = 'Queued (' + res.count + ')';
+              clipFeedback.textContent = tr('queued').replace('{count}', res.count);
             }
           });
         }
@@ -1168,27 +1219,30 @@
     var mdBtn = el('button', {
       type: 'button',
       className: 'cp-tb-btn',
-      textContent: 'Export .md',
+      'data-cp-i18n': 'exportMd',
+      textContent: tr('exportMd'),
       onClick: function () {
         exportMarkdownFile(parsed);
-        clipFeedback.textContent = 'Saved .md!';
+        clipFeedback.textContent = tr('savedMd');
       }
     });
 
     var docxBtn = el('button', {
       type: 'button',
       className: 'cp-tb-btn',
-      textContent: 'Export .docx',
+      'data-cp-i18n': 'exportDocx',
+      textContent: tr('exportDocx'),
       onClick: function () {
         exportDocxFile(parsed);
-        clipFeedback.textContent = 'Saved .docx!';
+        clipFeedback.textContent = tr('savedDocx');
       }
     });
 
     var printBtn = el('button', {
       type: 'button',
       className: 'cp-tb-btn cp-tb-primary',
-      textContent: 'Print / Save Vector PDF',
+      'data-cp-i18n': 'print',
+      textContent: tr('print'),
       onClick: function () {
         root.print();
       }
@@ -1197,13 +1251,14 @@
     var exitBtn = el('button', {
       type: 'button',
       className: 'cp-tb-btn',
-      textContent: 'Exit Reader',
+      'data-cp-i18n': 'exit',
+      textContent: tr('exit'),
       onClick: function () {
         deactivate();
       }
     });
 
-    return el('div', { className: 'cp-toolbar', role: 'toolbar', 'aria-label': 'CleanPrint Controls' }, [
+    return el('div', { className: 'cp-toolbar', role: 'toolbar', 'aria-label': tr('toolbar') }, [
       el('span', { className: 'cp-tb-brand', textContent: 'CleanPrint Studio' }),
       lowInkBtn,
       imgBtn,

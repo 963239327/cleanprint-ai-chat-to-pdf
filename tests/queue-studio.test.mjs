@@ -5,10 +5,12 @@ import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs'
 import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
 import { readDocx } from './helpers/docx.mjs';
 import { accessibleName, unnamedControls } from './helpers/a11y.mjs';
+import { englishWords } from './helpers/i18n.mjs';
 
 const QUEUE = 'cleanprint_queue_v1';
 const LICENSE = 'cleanprint_license_v1';
 const KEY = 'ABCDEF12-3456-7890-ABCD-EF1234567890';
+const LANG = 'cleanprint_lang_v1';
 
 const pages = [];
 afterEach(() => closePages(pages));
@@ -26,12 +28,13 @@ const clip = (n, extra = {}) => ({
 });
 
 /** Opens queue-studio.html with queue-studio.js, a fake extension API and a fake licence SDK. */
-async function openStudio({ storage = {}, sdk = createSdk(), apiName = 'chrome', style = 'callback', beforeLoad } = {}) {
+async function openStudio({ storage = {}, sdk = createSdk(), apiName = 'chrome', style = 'callback', language, beforeLoad } = {}) {
   const page = createPage({ url: 'chrome-extension://cleanprint-test/queue-studio.html', body: pageBody('queue-studio.html') });
   pages.push(page);
   const api = createExtensionApi({ storage, style });
   if (apiName) page.window[apiName] = api;
   if (sdk) page.window.CraftLeafSDK = sdk;
+  if (language !== undefined) Object.defineProperty(page.window, 'navigator', { value: { language }, configurable: true });
   beforeLoad?.(page);
   page.load('docx.js');
   page.load('queue-studio.js');
@@ -65,6 +68,57 @@ test('an empty queue shows the empty binder and the Pro gate', async () => {
   assert.deepEqual(texts('.binder-stats span'), ['0 Clipped Sources', '0 Total Words (~1 Pages)', 'Compiled: 2026-12-06']);
   assert.deepEqual(texts('.empty-state h2'), ['Your Multi-Article Print Queue is Ready']);
   assert.equal(sheet().querySelector('.binder-toc'), null);
+});
+
+test('the studio follows the popup language: the saved choice, else the browser language (#29)', async () => {
+  const zh = await openStudio({ storage: { [LANG]: 'zh' } });
+  const doc = zh.page.document;
+  assert.equal(doc.documentElement.lang, 'zh-CN');
+  assert.equal(doc.title, 'CleanPrint Pro — 多文章打印队列与小册子工作室');
+  assert.deepEqual(englishWords(doc), []);
+  assert.deepEqual(zh.texts('.binder-stats span'), ['0 个剪藏来源', '0 字（约 1 页）', '编译日期：2026-12-06']);
+  assert.equal(accessibleName(zh.$('inpDocTitle')), '合集标题');
+  assert.equal(zh.$('inpDocSubtitle').placeholder, '副标题 / 项目名（可选）');
+
+  await zh.click('btnStudioUnlock');
+  assert.equal(zh.$('studioGateMsg').textContent, '请粘贴 CleanPrint Pro 或 All-Access 收据里的 Gumroad 激活密钥。');
+  zh.$('inpStudioKey').value = KEY;
+  await zh.click('btnStudioUnlock');
+  assert.match(zh.$('studioGateMsg').textContent, /^Gumroad 激活密钥无效或已退款/);
+  await zh.click('btnPrintCombined');
+  assert.equal(zh.$('studioGateMsg').textContent, '请先在上方解锁 CleanPrint Pro（$5.99 终身），再导出多标签合并 PDF。');
+  await zh.click('btnDocxCombined');
+  assert.equal(zh.$('studioGateMsg').textContent, '请先在上方解锁 CleanPrint Pro（$5.99 终身），再导出合并的 Word 文件。');
+
+  const pro = await openStudio({ language: 'zh-CN', sdk: createSdk({ unlocked: true }) });
+  await pro.click('btnPrintCombined');
+  assert.equal(pro.$('printStatusHint').textContent, '打印前请至少添加 1 条剪藏（或点“+ 示例合集”）。');
+  await pro.click('btnDocxCombined');
+  assert.equal(pro.$('printStatusHint').textContent, '导出前请至少添加 1 条剪藏（或点“+ 示例合集”）。');
+  await pro.click('btnLoadSample');
+  assert.deepEqual(pro.texts('.chapter-badge'), ['第 1 节 · ChatGPT', '第 2 节 · MDN Docs']);
+  assert.equal(pro.texts('.toc-heading')[0], '目录');
+  assert.deepEqual(pro.texts('.b-qa-role'), ['提问 #1 · You', '回答 #2 · ChatGPT']);
+  assert.equal(pro.$('clipItemsList').querySelector('button').getAttribute('aria-label').startsWith('上移：1. '), true);
+  await pro.click('btnDocxCombined');
+  assert.equal(pro.$('printStatusHint').textContent, '已把 2 条剪藏保存为一个 .docx 文件。');
+  const docx = readDocx(new Uint8Array(await pro.page.blobs.get(pro.page.downloads[0].href).blob.arrayBuffer()));
+  assert.deepEqual(docx.text('Title'), ['CleanPrint 研究与 AI 对话合集']);
+  assert.equal(docx.text('Subtitle')[1], '2 个剪藏来源 · 编译于 2026-12-06');
+  await pro.click('btnClearQueue');
+  assert.match(pro.$('clipItemsList').textContent, /^队列为空/);
+
+  const untitled = await openStudio({ storage: { [LANG]: 'zh', [QUEUE]: [clip(1, { title: '', platform: '' })] }, sdk: createSdk({ unlocked: true }) });
+  untitled.$('inpDocTitle').value = '';
+  await untitled.change('inpDocTitle', 'value', '', 'input');
+  assert.deepEqual(untitled.texts('.binder-title'), ['CleanPrint 研究合集']);
+  assert.equal(untitled.texts('.chapter-badge')[0], '第 1 节 · 网页文章');
+  await untitled.click('btnDocxCombined');
+  const d2 = readDocx(new Uint8Array(await untitled.page.blobs.get(untitled.page.downloads[0].href).blob.arrayBuffer()));
+  assert.deepEqual(d2.text('Heading1'), ['未命名剪藏']);
+
+  assert.match((await openStudio({ language: 'zh-CN', storage: { [LANG]: 'en' } })).$('clipItemsList').textContent, /^Queue is empty/);
+  assert.equal((await openStudio({ language: '' })).page.document.documentElement.lang, 'en');
 });
 
 test('every control has a name, and each clip button names its clip (#30)', async () => {

@@ -24,6 +24,8 @@
       printPdfBtn: 'Instant Print / Save Vector PDF',
       freeControlsTitle: 'CLEAN READER & ECO INK',
       lowInkTitle: 'Eco Low-Ink Print Stylesheet',
+      tierFree: 'FREE',
+      switchLang: 'Switch Language',
       lowInkDesc: 'Strips dark fills & terminal backgrounds; crisp borders',
       hideImagesTitle: 'Hide Article Images',
       hideImagesDesc: 'Text & code only for compact study handouts',
@@ -55,7 +57,11 @@
       clippedSelOk: 'Clipped highlighted selection! Total items: ',
       keyValidMsg: 'Pro Studio Unlocked! Lifetime features active.',
       keyInvalidMsg: 'Invalid or refunded Gumroad License Key (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX).',
-      licenseKeyLabel: 'Gumroad License Key'
+      licenseKeyLabel: 'Gumroad License Key',
+      statusIdle: '100% Local · Zero Tracking',
+      statusAiChat: ' · AI Q&A Ready',
+      statusLocal: ' · Local Mode',
+      clipFailed: 'Could not extract readable blocks from this tab.'
     },
     zh: {
       clutterRemoved: '移除广告杂项',
@@ -65,7 +71,9 @@
       exitPurifyBtn: '退出净版 · 恢复原网页',
       printPdfBtn: '立即打印 / 导出高清矢量 PDF',
       freeControlsTitle: '免费净版阅读与省墨控制',
-      lowInkTitle: 'Eco 环保省墨打印模式',
+      lowInkTitle: '环保省墨打印模式',
+      tierFree: '免费版',
+      switchLang: '切换语言',
       lowInkDesc: '去除代码块黑底与深色背景，保留清晰细线边框',
       hideImagesTitle: '隐藏正文配图',
       hideImagesDesc: '纯文本与代码紧凑排版，适合复习讲义打印',
@@ -97,7 +105,11 @@
       clippedSelOk: '已截取选中内容入队！当前共 ',
       keyValidMsg: 'Pro 专业版已永久激活！全部高级功能已解锁。',
       keyInvalidMsg: 'Gumroad 激活密钥无效或已退款，请核对订单回执上的 License Key',
-      licenseKeyLabel: 'Gumroad 激活密钥'
+      licenseKeyLabel: 'Gumroad 激活密钥',
+      statusIdle: '100% 本地处理 · 零跟踪',
+      statusAiChat: ' · AI 问答已就绪',
+      statusLocal: ' · 本地模式',
+      clipFailed: '无法从此标签页提取可读内容。'
     }
   };
 
@@ -108,6 +120,7 @@
     canScriptTab: false,
     onStorePage: false,
     readerActive: false,
+    lastStatus: null,
     queueCount: 0,
     settings: {
       lowInk: true,
@@ -241,6 +254,7 @@
   }
 
   function refreshTranslations() {
+    document.documentElement.lang = uiState.lang === 'zh' ? 'zh-CN' : 'en';
     document.getElementById('langBtn').textContent = uiState.lang === 'en' ? '中文' : 'EN';
     Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (node) {
       var key = node.getAttribute('data-i18n');
@@ -263,6 +277,8 @@
       node.setAttribute('aria-label', label);
       if (node.hasAttribute('title')) node.setAttribute('title', label);
     });
+    document.getElementById('langBtn').title = t('switchLang');
+    if (uiState.lastStatus) renderStatusLine(uiState.lastStatus);
     document.getElementById('restrictedText').textContent = t(restrictedKey());
   }
 
@@ -298,7 +314,7 @@
       proLockLabel.classList.add('unlocked');
       unlockDrawer.classList.add('hidden');
     } else {
-      tierBadge.textContent = 'FREE';
+      tierBadge.textContent = t('tierFree');
       tierBadge.classList.remove('is-pro');
       proLockLabel.textContent = 'PRO · ' + proPrice();
       proLockLabel.classList.remove('unlocked');
@@ -332,11 +348,21 @@
       btnPurifyLabel.textContent = t('purifyBtn');
     }
 
-    document.getElementById('statusPlatform').textContent =
-      status.platform + (status.pageType === 'ai-chat' ? ' · AI Q&A Ready' : ' · Local Mode');
+    uiState.lastStatus = status;
+    renderStatusLine(status);
     document.getElementById('metricClutter').textContent = String(status.clutterRemoved || 6);
     document.getElementById('metricInk').textContent = '~' + String(status.inkSavedPct || (uiState.settings.lowInk ? 58 : 28)) + '%';
     document.getElementById('metricPages').textContent = '~' + String(status.estPages || 2) + 'p';
+  }
+
+  function renderStatusLine(status) {
+    document.getElementById('statusPlatform').textContent =
+      status.platform + t(status.pageType === 'ai-chat' ? 'statusAiChat' : 'statusLocal');
+  }
+
+  // The reader in the tab gets the popup's language with the settings; it is not stored with them (#29).
+  function readerSettings() {
+    return Object.assign({}, uiState.settings, { lang: uiState.lang });
   }
 
   function saveAndPushSettings() {
@@ -345,7 +371,7 @@
     storageSet(patch);
     document.getElementById('metricInk').textContent = uiState.settings.lowInk ? '~60%' : '~28%';
     if (uiState.canScriptTab) {
-      callTabPurifier('updateSettings', uiState.settings, uiState.isPro).then(renderStatusMetrics);
+      callTabPurifier('updateSettings', readerSettings(), uiState.isPro).then(renderStatusMetrics);
     }
   }
 
@@ -446,14 +472,17 @@
       patch[LANG_KEY] = uiState.lang;
       storageSet(patch);
       syncProVisualState();
+      if (uiState.readerActive) {
+        callTabPurifier('updateSettings', readerSettings(), uiState.isPro).then(renderStatusMetrics);
+      }
     });
 
     document.getElementById('btnPurify').addEventListener('click', function () {
-      callTabPurifier('toggle', uiState.settings, uiState.isPro).then(renderStatusMetrics);
+      callTabPurifier('toggle', readerSettings(), uiState.isPro).then(renderStatusMetrics);
     });
 
     document.getElementById('btnPrint').addEventListener('click', function () {
-      callTabPurifier('triggerPrint', uiState.settings, uiState.isPro).then(function (status) {
+      callTabPurifier('triggerPrint', readerSettings(), uiState.isPro).then(function (status) {
         renderStatusMetrics(status);
       });
     });
@@ -511,7 +540,7 @@
       }
       callTabPurifier('extractClip', true).then(function (res) {
         if (!res || !res.ok || !res.clip) {
-          showQueueFeedback('Could not extract readable blocks from this tab.', true);
+          showQueueFeedback(t('clipFailed'), true);
           return;
         }
         storageGet([QUEUE_KEY]).then(function (data) {

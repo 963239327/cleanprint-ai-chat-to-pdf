@@ -44,6 +44,20 @@ const RICH = `
     <p><noscript>Please enable JavaScript to view the comments.</noscript></p>
   </article>`;
 
+test('the toolbar speaks the language the popup passes and follows a switch (#29)', () => {
+  const tab = openTab();
+  tab.studio.activate({ lang: 'zh' }, false);
+  const bar = () => tab.document.querySelector('.cp-toolbar');
+  assert.deepEqual(tab.texts('.cp-toolbar button'), ['省墨模式：开', '图片：显示', 'A-', 'A+', '+ 加入队列 (Pro)', '导出 .md', '导出 .docx', '打印 / 导出矢量 PDF', '退出阅读模式']);
+  assert.equal(bar().getAttribute('aria-label'), 'CleanPrint 控制栏');
+  tab.document.querySelector('[data-cp-btn="queue"]').click();
+  assert.deepEqual(tab.texts('.cp-tb-feedback'), ['请点工具栏里的 CleanPrint 图标解锁 Pro']);
+
+  tab.studio.updateSettings({ lang: 'en', lowInk: false, hideImages: true }, true);
+  assert.deepEqual(tab.texts('.cp-toolbar button'), ['Eco Low-Ink: OFF', 'Images: Hidden', 'A-', 'A+', '+ Queue PDF', 'Export .md', 'Export .docx', 'Print / Save Vector PDF', 'Exit Reader']);
+  assert.equal(bar().getAttribute('aria-label'), 'CleanPrint Controls');
+});
+
 test('activate draws the reader over the page and reports its status', () => {
   const tab = openTab();
   Object.defineProperty(tab.window, 'scrollY', { value: 640, configurable: true });
@@ -53,7 +67,7 @@ test('activate draws the reader over the page and reports its status', () => {
   assert.equal(status.platform, 'Web Article');
   assert.equal(status.clutterRemoved, 4);
   assert.equal(status.inkSavedPct, 52);
-  assert.deepEqual(status.settings, { lowInk: true, hideImages: false, fontSize: 13, theme: 'standard', removeHeaderFooter: false });
+  assert.deepEqual(status.settings, { lowInk: true, hideImages: false, fontSize: 13, theme: 'standard', removeHeaderFooter: false, lang: 'en' });
 
   assert.equal(tab.document.documentElement.classList.contains('cleanprint-studio-active'), true);
   assert.equal(tab.overlay().className, 'cp-theme-standard cp-low-ink');

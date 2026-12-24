@@ -24,6 +24,110 @@
     fontSize: 11.5
   };
 
+  // The studio follows the popup's language (#29): the saved choice, else the browser language. The HTML is English.
+  var LANG_KEY = 'cleanprint_lang_v1';
+  var I18N = {
+    en: {
+      emptyQueue: 'Queue is empty. Clip any tab from the popup or click "+ Sample Pack" to test.',
+      moveUp: 'Move Up', moveUpLabel: 'Move up: ',
+      moveDown: 'Move Down', moveDownLabel: 'Move down: ',
+      remove: 'Remove', removeLabel: 'Remove: ',
+      prompt: 'PROMPT #', response: 'RESPONSE #',
+      defaultTitleShort: 'CleanPrint Research Compendium',
+      kicker: 'CLEANPRINT PRO STUDIO · MULTI-TAB VECTOR PDF BINDER',
+      statSources: ' Clipped Sources', statWords: ' Total Words (~', statPages: ' Pages)', statCompiled: 'Compiled: ',
+      emptyTitle: 'Your Multi-Article Print Queue is Ready',
+      emptyCopy: 'Open any web article, GitHub README, or ChatGPT / Claude / Copilot conversation and click "+ Clip Tab / Selection", or click "+ Sample Pack" on the left to preview a multi-source binder with automatic Table of Contents.',
+      toc: 'Table of Contents', section: 'SECTION ', sectionEnd: '', webArticle: 'WEB ARTICLE',
+      docxMeta: ' clipped sources · Compiled ', untitled: 'Untitled clip',
+      needKey: 'Paste the Gumroad License Key from your CleanPrint Pro or All-Access receipt.',
+      offline: 'Network unreachable — connect to verify your Gumroad License Key.',
+      invalid: 'Invalid or refunded Gumroad License Key (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX).',
+      gatePrint: 'Please unlock CleanPrint Pro ($5.99 lifetime) above to export combined multi-tab PDFs.',
+      gateDocx: 'Please unlock CleanPrint Pro ($5.99 lifetime) above to export the combined Word file.',
+      addPrint: 'Add at least 1 clip (or click "+ Sample Pack") before printing.',
+      addDocx: 'Add at least 1 clip (or click "+ Sample Pack") before exporting.',
+      savedDocx1: 'Saved ', savedDocx2: ' clip(s) as one .docx file.'
+    },
+    zh: {
+      emptyQueue: '队列为空。在弹窗里剪藏任意标签页，或点“+ 示例合集”试一试。',
+      moveUp: '上移', moveUpLabel: '上移：',
+      moveDown: '下移', moveDownLabel: '下移：',
+      remove: '移除', removeLabel: '移除：',
+      prompt: '提问 #', response: '回答 #',
+      defaultTitleShort: 'CleanPrint 研究合集',
+      kicker: 'CLEANPRINT PRO 工作室 · 多标签矢量 PDF 合集',
+      statSources: ' 个剪藏来源', statWords: ' 字（约 ', statPages: ' 页）', statCompiled: '编译日期：',
+      emptyTitle: '你的多文章打印队列已就绪',
+      emptyCopy: '打开任意网页文章、GitHub README 或 ChatGPT / Claude / Copilot 对话，点“+ 剪藏当前标签页”；或点左侧“+ 示例合集”，预览带自动目录的多来源合集。',
+      toc: '目录', section: '第 ', sectionEnd: ' 节', webArticle: '网页文章',
+      docxMeta: ' 个剪藏来源 · 编译于 ', untitled: '未命名剪藏',
+      needKey: '请粘贴 CleanPrint Pro 或 All-Access 收据里的 Gumroad 激活密钥。',
+      offline: '网络不可用，请联网后再验证 Gumroad 激活密钥。',
+      invalid: 'Gumroad 激活密钥无效或已退款（XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX）。',
+      gatePrint: '请先在上方解锁 CleanPrint Pro（$5.99 终身），再导出多标签合并 PDF。',
+      gateDocx: '请先在上方解锁 CleanPrint Pro（$5.99 终身），再导出合并的 Word 文件。',
+      addPrint: '打印前请至少添加 1 条剪藏（或点“+ 示例合集”）。',
+      addDocx: '导出前请至少添加 1 条剪藏（或点“+ 示例合集”）。',
+      savedDocx1: '已把 ', savedDocx2: ' 条剪藏保存为一个 .docx 文件。',
+      title: 'CleanPrint Pro — 多文章打印队列与小册子工作室',
+      sbTitle: 'CleanPrint 队列工作室',
+      sbSub: '多标签 PDF 合集与目录生成',
+      gateTitle: '🔒 Pro 功能 — 终身解锁（$5.99）',
+      gateCopy1: '粘贴你的 ',
+      gateCopy2: ' 或 ',
+      gateCopy3: ' Gumroad 激活密钥，即可导出带自动目录和小册子主题的多标签合并 PDF。',
+      licenseKeyLabel: 'Gumroad 激活密钥',
+      unlockBtn: '解锁',
+      getKeyLink: '获取终身激活密钥（$5.99）→',
+      headerLabel: '合集封面',
+      binderTitleLabel: '合集标题', binderTitlePh: '合集标题',
+      binderSubLabel: '合集副标题', binderSubPh: '副标题 / 项目名（可选）',
+      defaultTitle: 'CleanPrint 研究与 AI 对话合集',
+      defaultSub: '由 CleanPrint 工作室本地编译 · 矢量打印版',
+      themeLabel: '版式与字体主题',
+      themeAcademic: '学术论文衬线（期刊）',
+      themeStandard: '现代简洁无衬线',
+      themeSwiss: '极简瑞士网格',
+      themeTwoCol: '紧凑双栏学习讲义',
+      themeBooklet: '横向 2-Up 折叠小册子',
+      tocChk: '自动生成目录',
+      pageBreakChk: '每条剪藏另起一页',
+      lowInkChk: '省墨打印样式',
+      hideImgChk: '隐藏文章图片',
+      marginlessChk: '去掉浏览器网址/日期页眉',
+      fontLabel: '正文字号',
+      clippedTabs: '已剪藏标签页',
+      sampleBtn: '+ 示例合集',
+      clearBtn: '清空',
+      printBtn: '🖨️ 打印 / 保存合并矢量 PDF',
+      docxBtn: '📝 导出合并 Word（.docx）',
+      printHint: '100% 离线本地编译 · 在系统打印对话框中选择“另存为 PDF”。'
+    }
+  };
+  var lang = 'en';
+
+  function t(key) {
+    return I18N[lang][key];
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    if (lang !== 'zh') return;
+    document.title = t('title');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (node) {
+      node.textContent = t(node.getAttribute('data-i18n'));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-label]'), function (node) {
+      node.setAttribute('aria-label', t(node.getAttribute('data-i18n-label')));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-placeholder]'), function (node) {
+      node.setAttribute('placeholder', t(node.getAttribute('data-i18n-placeholder')));
+    });
+    document.getElementById('inpDocTitle').value = t('defaultTitle');
+    document.getElementById('inpDocSubtitle').value = t('defaultSub');
+  }
+
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
     if (attrs) {
@@ -178,7 +282,7 @@
         var box = el('div', { className: 'b-qa ' + (b.role === 'user' ? 'b-qa-user' : 'b-qa-assistant') }, [
           el('div', {
             className: 'b-qa-role',
-            textContent: (b.role === 'user' ? 'PROMPT #' + b.turnIndex : 'RESPONSE #' + b.turnIndex) + ' · ' + (b.speaker || '')
+            textContent: (b.role === 'user' ? t('prompt') + b.turnIndex : t('response') + b.turnIndex) + ' · ' + (b.speaker || '')
           })
         ]);
         box.appendChild(renderBlocks(b.blocks));
@@ -241,7 +345,7 @@
     if (!studioState.clips.length) {
       listEl.appendChild(el('div', {
         className: 'clip-sub',
-        textContent: 'Queue is empty. Clip any tab from the popup or click "+ Sample Pack" to test.'
+        textContent: t('emptyQueue')
       }));
       return;
     }
@@ -250,8 +354,8 @@
       var upBtn = el('button', {
         type: 'button',
         className: 'icon-btn',
-        title: 'Move Up',
-        'aria-label': 'Move up: ' + (idx + 1) + '. ' + clip.title,
+        title: t('moveUp'),
+        'aria-label': t('moveUpLabel') + (idx + 1) + '. ' + clip.title,
         textContent: '↑',
         onClick: function () {
           if (idx === 0) return;
@@ -266,8 +370,8 @@
       var downBtn = el('button', {
         type: 'button',
         className: 'icon-btn',
-        title: 'Move Down',
-        'aria-label': 'Move down: ' + (idx + 1) + '. ' + clip.title,
+        title: t('moveDown'),
+        'aria-label': t('moveDownLabel') + (idx + 1) + '. ' + clip.title,
         textContent: '↓',
         onClick: function () {
           if (idx >= studioState.clips.length - 1) return;
@@ -282,8 +386,8 @@
       var delBtn = el('button', {
         type: 'button',
         className: 'icon-btn',
-        title: 'Remove',
-        'aria-label': 'Remove: ' + (idx + 1) + '. ' + clip.title,
+        title: t('remove'),
+        'aria-label': t('removeLabel') + (idx + 1) + '. ' + clip.title,
         textContent: '✕',
         onClick: function () {
           studioState.clips.splice(idx, 1);
@@ -314,28 +418,28 @@
     sheet.style.setProperty('--binder-font-size', studioState.fontSize + 'pt');
     updateDynamicPageRule();
 
-    var docTitle = (document.getElementById('inpDocTitle').value || '').trim() || 'CleanPrint Research Compendium';
+    var docTitle = (document.getElementById('inpDocTitle').value || '').trim() || t('defaultTitleShort');
     var docSub = (document.getElementById('inpDocSubtitle').value || '').trim();
 
     var totalWords = studioState.clips.reduce(function (acc, c) { return acc + (c.wordCount || 0); }, 0);
     var totalEstPages = Math.max(1, Math.ceil(totalWords / 420));
 
     var cover = el('header', { className: 'binder-cover' }, [
-      el('div', { className: 'binder-kicker', textContent: 'CLEANPRINT PRO STUDIO · MULTI-TAB VECTOR PDF BINDER' }),
+      el('div', { className: 'binder-kicker', textContent: t('kicker') }),
       el('h1', { className: 'binder-title', textContent: docTitle }),
       docSub ? el('p', { className: 'binder-sub', textContent: docSub }) : null,
       el('div', { className: 'binder-stats' }, [
-        el('span', { textContent: studioState.clips.length + ' Clipped Sources' }),
-        el('span', { textContent: totalWords + ' Total Words (~' + totalEstPages + ' Pages)' }),
-        el('span', { textContent: 'Compiled: ' + new Date().toISOString().slice(0, 10) })
+        el('span', { textContent: studioState.clips.length + t('statSources') }),
+        el('span', { textContent: totalWords + t('statWords') + totalEstPages + t('statPages') }),
+        el('span', { textContent: t('statCompiled') + new Date().toISOString().slice(0, 10) })
       ])
     ]);
     sheet.appendChild(cover);
 
     if (!studioState.clips.length) {
       sheet.appendChild(el('div', { className: 'empty-state' }, [
-        el('h2', { textContent: 'Your Multi-Article Print Queue is Ready' }),
-        el('p', { textContent: 'Open any web article, GitHub README, or ChatGPT / Claude / Copilot conversation and click "+ Clip Tab / Selection", or click "+ Sample Pack" on the left to preview a multi-source binder with automatic Table of Contents.' })
+        el('h2', { textContent: t('emptyTitle') }),
+        el('p', { textContent: t('emptyCopy') })
       ]));
       return;
     }
@@ -359,8 +463,8 @@
         runningPage += Math.max(1, clip.estPages || 1);
         tocList.appendChild(row);
       });
-      sheet.appendChild(el('nav', { className: 'binder-toc', 'aria-label': 'Table of Contents' }, [
-        el('div', { className: 'toc-heading', textContent: 'Table of Contents' }),
+      sheet.appendChild(el('nav', { className: 'binder-toc', 'aria-label': t('toc') }, [
+        el('div', { className: 'toc-heading', textContent: t('toc') }),
         tocList
       ]));
     }
@@ -372,7 +476,7 @@
         el('div', { className: 'chapter-head' }, [
           el('div', {
             className: 'chapter-badge',
-            textContent: 'SECTION ' + (idx + 1) + ' · ' + (clip.platform || 'WEB ARTICLE')
+            textContent: t('section') + (idx + 1) + t('sectionEnd') + ' · ' + (clip.platform || t('webArticle'))
           }),
           el('h2', { className: 'chapter-title', textContent: clip.title }),
           el('div', {
@@ -391,15 +495,15 @@
   // Pro Word export (#24): one .docx with a Heading 1 per clip, built by docx.js.
   function exportBinderDocx() {
     var docx = root.__CleanPrintDocx;
-    var title = document.getElementById('inpDocTitle').value.trim() || 'CleanPrint Research Compendium';
+    var title = document.getElementById('inpDocTitle').value.trim() || t('defaultTitleShort');
     var sub = document.getElementById('inpDocSubtitle').value.trim();
     var date = new Date().toISOString().slice(0, 10);
     var bytes = docx.buildDocx({
       title: title,
-      meta: [sub, studioState.clips.length + ' clipped sources · Compiled ' + date].filter(Boolean),
+      meta: [sub, studioState.clips.length + t('docxMeta') + date].filter(Boolean),
       sections: studioState.clips.map(function (clip) {
         return {
-          title: clip.title || 'Untitled clip',
+          title: clip.title || t('untitled'),
           meta: [clip.platform, clip.domain, clip.url].filter(Boolean).join(' · '),
           blocks: clip.blocks
         };
@@ -442,7 +546,10 @@
   function initStudio() {
     var sdkUnlocked = Boolean(root.CraftLeafSDK && root.CraftLeafSDK.isUnlocked('cleanPrintPro', 'CLEANPRO'));
 
-    storageGet([QUEUE_KEY, LICENSE_KEY]).then(function (data) {
+    storageGet([QUEUE_KEY, LICENSE_KEY, LANG_KEY]).then(function (data) {
+      var savedLang = data[LANG_KEY];
+      lang = savedLang === 'zh' || (savedLang !== 'en' && /^zh/i.test(navigator.language || '')) ? 'zh' : 'en';
+      applyLanguage();
       studioState.isPro = Boolean(sdkUnlocked);
       studioState.clips = Array.isArray(data[QUEUE_KEY]) ? data[QUEUE_KEY] : [];
       renderAll();
@@ -525,7 +632,7 @@
       var raw = (document.getElementById('inpStudioKey').value || '').trim();
       var msg = document.getElementById('studioGateMsg');
       if (!raw || !root.CraftLeafSDK) {
-        msg.textContent = 'Paste the Gumroad License Key from your CleanPrint Pro or All-Access receipt.';
+        msg.textContent = t('needKey');
         return;
       }
       root.CraftLeafSDK.verifyLicense('cleanPrintPro', raw).then(function (res) {
@@ -538,20 +645,20 @@
           });
         } else {
           msg.textContent = res && res.reason === 'network_error'
-            ? 'Network unreachable — connect to verify your Gumroad License Key.'
-            : 'Invalid or refunded Gumroad License Key (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX).';
+            ? t('offline')
+            : t('invalid');
         }
       });
     });
 
     document.getElementById('btnPrintCombined').addEventListener('click', function () {
       if (!studioState.isPro) {
-        document.getElementById('studioGateMsg').textContent = 'Please unlock CleanPrint Pro ($5.99 lifetime) above to export combined multi-tab PDFs.';
+        document.getElementById('studioGateMsg').textContent = t('gatePrint');
         document.getElementById('inpStudioKey').focus();
         return;
       }
       if (!studioState.clips.length) {
-        document.getElementById('printStatusHint').textContent = 'Add at least 1 clip (or click "+ Sample Pack") before printing.';
+        document.getElementById('printStatusHint').textContent = t('addPrint');
         return;
       }
       root.print();
@@ -559,16 +666,16 @@
 
     document.getElementById('btnDocxCombined').addEventListener('click', function () {
       if (!studioState.isPro) {
-        document.getElementById('studioGateMsg').textContent = 'Please unlock CleanPrint Pro ($5.99 lifetime) above to export the combined Word file.';
+        document.getElementById('studioGateMsg').textContent = t('gateDocx');
         document.getElementById('inpStudioKey').focus();
         return;
       }
       if (!studioState.clips.length) {
-        document.getElementById('printStatusHint').textContent = 'Add at least 1 clip (or click "+ Sample Pack") before exporting.';
+        document.getElementById('printStatusHint').textContent = t('addDocx');
         return;
       }
       exportBinderDocx();
-      document.getElementById('printStatusHint').textContent = 'Saved ' + studioState.clips.length + ' clip(s) as one .docx file.';
+      document.getElementById('printStatusHint').textContent = t('savedDocx1') + studioState.clips.length + t('savedDocx2');
     });
   }
 

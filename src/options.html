@@ -12,73 +12,73 @@
       <div class="opt-brand">
         <img src="icons/icon128.png" alt="CleanPrint" width="48" height="48" class="opt-logo" />
         <div>
-          <h1>CleanPrint &amp; AI-Chat to PDF Studio</h1>
-          <p>v1.1.0 · 100% Local Manifest V3 Extension · By CraftLeaf Studio</p>
+          <h1 data-i18n="appName">CleanPrint &amp; AI-Chat to PDF Studio</h1>
+          <p data-i18n="headerSub">v1.1.0 · 100% Local Manifest V3 Extension · By CraftLeaf Studio</p>
         </div>
       </div>
       <span class="badge" id="optTierBadge">FREE EDITION</span>
     </header>
 
     <section class="opt-card">
-      <h2>🔑 Pro Lifetime License Activation ($5.99 One-Time)</h2>
+      <h2 data-i18n="licenseTitle">🔑 Pro Lifetime License Activation ($5.99 One-Time)</h2>
       <p class="muted">
-        Unlock the Multi-Article Print Queue Collector (with automatic Table of Contents), Academic Serif / Minimalist Swiss / Two-Column Study / 2-Up Booklet themes, and Marginless Browser Header/Footer Remover. Accepts both <strong>CleanPrint Pro</strong> and universal <strong>CraftLeaf All-Access Pass</strong> Gumroad License Keys.
+        <span data-i18n="licenseDesc1">Unlock the Multi-Article Print Queue Collector (with automatic Table of Contents), Academic Serif / Minimalist Swiss / Two-Column Study / 2-Up Booklet themes, and Marginless Browser Header/Footer Remover. Accepts both </span><strong>CleanPrint Pro</strong><span data-i18n="licenseDesc2"> and universal </span><strong>CraftLeaf All-Access Pass</strong><span data-i18n="licenseDesc3"> Gumroad License Keys.</span>
       </p>
 
       <div class="key-bar">
-        <input type="text" id="optLicenseInput" aria-label="Gumroad License Key" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" spellcheck="false" autocomplete="off" />
-        <button type="button" class="btn btn-primary" id="optBtnVerify">Verify &amp; Activate</button>
-        <button type="button" class="btn btn-outline hidden" id="optBtnDeactivate">Reset Key</button>
+        <input type="text" id="optLicenseInput" aria-label="Gumroad License Key" data-i18n-label="licenseKeyLabel" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" spellcheck="false" autocomplete="off" />
+        <button type="button" class="btn btn-primary" id="optBtnVerify" data-i18n="verifyBtn">Verify &amp; Activate</button>
+        <button type="button" class="btn btn-outline hidden" id="optBtnDeactivate" data-i18n="resetBtn">Reset Key</button>
       </div>
       <div class="status-msg" id="optLicenseStatus"></div>
 
       <div class="links-row">
-        <a href="https://963239327.github.io/craftleaf-studio/extensions/cleanprint/#pro" target="_blank" rel="noopener noreferrer">Get CleanPrint Pro Key ($5.99) →</a>
-        <a href="queue-studio.html" target="_blank" rel="noopener noreferrer">Open Multi-Tab Print Queue Studio →</a>
+        <a href="https://963239327.github.io/craftleaf-studio/extensions/cleanprint/#pro" target="_blank" rel="noopener noreferrer" data-i18n="getKeyLink">Get CleanPrint Pro Key ($5.99) →</a>
+        <a href="queue-studio.html" target="_blank" rel="noopener noreferrer" data-i18n="studioLink">Open Multi-Tab Print Queue Studio →</a>
       </div>
     </section>
 
     <section class="opt-card">
-      <h2>🖨️ Default CleanPrint Preferences</h2>
+      <h2 data-i18n="prefsTitle">🖨️ Default CleanPrint Preferences</h2>
       <label class="pref-row" for="optLowInk">
         <div>
-          <strong>Enable Eco Low-Ink Print Stylesheet by Default</strong>
-          <div class="muted-sm">Strips dark code terminal fills and colored backgrounds to save up to 65% toner/ink.</div>
+          <strong data-i18n="lowInkTitle">Enable Eco Low-Ink Print Stylesheet by Default</strong>
+          <div class="muted-sm" data-i18n="lowInkDesc">Strips dark code terminal fills and colored backgrounds to save up to 65% toner/ink.</div>
         </div>
         <input type="checkbox" id="optLowInk" checked />
       </label>
 
       <label class="pref-row" for="optHideImages">
         <div>
-          <strong>Hide Article Images by Default</strong>
-          <div class="muted-sm">Keep text, tables, and code blocks only for ultra-compact study handouts.</div>
+          <strong data-i18n="hideImagesTitle">Hide Article Images by Default</strong>
+          <div class="muted-sm" data-i18n="hideImagesDesc">Keep text, tables, and code blocks only for ultra-compact study handouts.</div>
         </div>
         <input type="checkbox" id="optHideImages" />
       </label>
 
       <div class="pref-row">
         <div>
-          <label for="optFontSize"><strong>Default Print Font Size (pt)</strong></label>
-          <div class="muted-sm">Recommended: 11.5pt – 12.5pt for A4 &amp; US Letter readability.</div>
+          <label for="optFontSize"><strong data-i18n="fontSizeTitle">Default Print Font Size (pt)</strong></label>
+          <div class="muted-sm" data-i18n="fontSizeDesc">Recommended: 11.5pt – 12.5pt for A4 &amp; US Letter readability.</div>
         </div>
         <input type="number" id="optFontSize" min="10" max="16" step="0.5" value="12" class="num-input" />
       </div>
 
       <div class="save-bar">
-        <button type="button" class="btn btn-primary" id="optBtnSavePrefs">Save Preferences</button>
+        <button type="button" class="btn btn-primary" id="optBtnSavePrefs" data-i18n="saveBtn">Save Preferences</button>
         <span class="save-toast" id="optSaveToast"></span>
       </div>
     </section>
 
     <section class="opt-card privacy-card">
-      <h2>🛡️ Strict Zero-Data-Collection Privacy Guarantee</h2>
+      <h2 data-i18n="privacyTitle">🛡️ Strict Zero-Data-Collection Privacy Guarantee</h2>
       <ul class="privacy-list">
-        <li><strong>100% Local Processing:</strong> Every web article and AI chat conversation (ChatGPT, Claude, Copilot, DeepSeek, GitHub) is purified strictly inside your browser's local memory.</li>
-        <li><strong>Least-Privilege Permissions:</strong> Uses only <code>activeTab</code>, <code>scripting</code>, and <code>storage</code>. CleanPrint never runs in the background on pages you haven't clicked.</li>
-        <li><strong>Zero Analytics or Telemetry:</strong> No Google Analytics, no crash trackers, no external cloud PDF servers, and zero personal data collection.</li>
+        <li><strong data-i18n="privLocalTitle">100% Local Processing:</strong> <span data-i18n="privLocalDesc">Every web article and AI chat conversation (ChatGPT, Claude, Copilot, DeepSeek, GitHub) is purified strictly inside your browser's local memory.</span></li>
+        <li><strong data-i18n="privPermTitle">Least-Privilege Permissions:</strong> <span data-i18n="privPermDesc1">Uses only </span><code>activeTab</code><span data-i18n="listComma">, </span><code>scripting</code><span data-i18n="privPermDesc2">, and </span><code>storage</code><span data-i18n="privPermDesc3">. CleanPrint never runs in the background on pages you haven't clicked.</span></li>
+        <li><strong data-i18n="privNoTrackTitle">Zero Analytics or Telemetry:</strong> <span data-i18n="privNoTrackDesc">No Google Analytics, no crash trackers, no external cloud PDF servers, and zero personal data collection.</span></li>
       </ul>
       <p class="muted-sm">
-        Full Public Privacy Policy:
+        <span data-i18n="policyLabel">Full Public Privacy Policy:</span>
         <a href="https://963239327.github.io/craftleaf-studio/extensions/cleanprint/#privacy" target="_blank" rel="noopener noreferrer">https://963239327.github.io/craftleaf-studio/extensions/cleanprint/#privacy</a>
       </p>
     </section>

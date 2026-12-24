@@ -101,7 +101,7 @@ Live SPA DOM (ChatGPT / Claude / Docs)
 
 Repository layout:
 - `src/purifier.js` — On-demand AI chat & article AST parser, live reader toolbar, and `@media print` stylesheet engine.
-- `src/popup.html` / `src/popup.js` — Bilingual (EN / 中文) toolbar controller with live clutter & ink-savings estimator.
+- `src/popup.html` / `src/popup.js` — Bilingual (EN / 中文) toolbar controller with live clutter & ink-savings estimator. The chosen language also reaches the reader toolbar (via `settings.lang`), Options and Queue Studio.
 - `src/queue-studio.html` / `src/queue-studio.js` — Multi-tab PDF binder & automatic Table of Contents compiler.
 - `src/manifest.json` — Chromium / Edge / Brave Manifest V3 (`service_worker`).
 - `manifest.firefox.json` — Mozilla Firefox Manifest V3 (`background.scripts` + `browser_specific_settings.gecko`, zero data collection declared).

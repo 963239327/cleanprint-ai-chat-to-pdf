@@ -10,6 +10,79 @@
 
   var SETTINGS_KEY = 'cleanprint_settings_v1';
   var LICENSE_KEY = 'cleanprint_license_v1';
+  var LANG_KEY = 'cleanprint_lang_v1';
+
+  // The page follows the popup's language (#29): the saved choice, else the browser language. The HTML is English.
+  var I18N = {
+    en: {
+      badgePro: 'PRO LIFETIME UNLOCKED',
+      badgeFree: 'FREE EDITION',
+      statusPro: 'Active Gumroad Pro License verified. All Multi-Tab & Booklet features unlocked.',
+      needKey: 'Please paste the Gumroad License Key from your receipt.',
+      offline: 'Network unreachable — please connect to verify your Gumroad License Key.',
+      invalid: 'Invalid or refunded Gumroad License Key. Expected XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX.',
+      cleared: 'License cleared on this browser profile.',
+      saved: '✓ Saved!'
+    },
+    zh: {
+      badgePro: 'PRO 终身版已解锁',
+      badgeFree: '免费版',
+      statusPro: 'Gumroad Pro 激活密钥已验证，多标签合集与小册子等全部功能已解锁。',
+      needKey: '请粘贴 Gumroad 收据里的激活密钥。',
+      offline: '网络不可用，请联网后再验证 Gumroad 激活密钥。',
+      invalid: 'Gumroad 激活密钥无效或已退款。格式应为 XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX。',
+      cleared: '已在此浏览器配置中清除激活密钥。',
+      saved: '✓ 已保存！',
+      title: 'CleanPrint 网页与 AI 对话转 PDF — 设置与激活',
+      appName: 'CleanPrint 网页与 AI 对话转 PDF',
+      headerSub: 'v1.1.0 · 100% 本地运行的 Manifest V3 扩展 · CraftLeaf Studio 出品',
+      licenseTitle: '🔑 激活 Pro 终身版（一次性 $5.99）',
+      licenseDesc1: '解锁多文章打印队列合集（自动生成目录）、学术衬线 / 极简瑞士 / 双栏学习 / 2-Up 小册子主题，以及浏览器页眉页脚移除。同时支持 ',
+      licenseDesc2: ' 和通用 ',
+      licenseDesc3: ' 的 Gumroad 激活密钥。',
+      licenseKeyLabel: 'Gumroad 激活密钥',
+      verifyBtn: '验证并激活',
+      resetBtn: '重置密钥',
+      getKeyLink: '获取 CleanPrint Pro 激活密钥（$5.99）→',
+      studioLink: '打开多标签打印队列工作室 →',
+      prefsTitle: '🖨️ CleanPrint 默认偏好',
+      lowInkTitle: '默认开启省墨打印样式',
+      lowInkDesc: '去掉深色代码块底色和彩色背景，最多可省 65% 的墨粉/墨水。',
+      hideImagesTitle: '默认隐藏文章图片',
+      hideImagesDesc: '只保留文字、表格和代码块，做成最紧凑的学习讲义。',
+      fontSizeTitle: '默认打印字号（pt）',
+      fontSizeDesc: '建议：A4 和 US Letter 纸用 11.5pt – 12.5pt，阅读最舒适。',
+      saveBtn: '保存偏好',
+      privacyTitle: '🛡️ 严格的零数据收集隐私保证',
+      privLocalTitle: '100% 本地处理：',
+      privLocalDesc: '每篇网页文章和 AI 对话（ChatGPT、Claude、Copilot、DeepSeek、GitHub）都只在你的浏览器本地内存中净化。',
+      privPermTitle: '最小权限：',
+      privPermDesc1: '只使用 ',
+      listComma: '、',
+      privPermDesc2: ' 和 ',
+      privPermDesc3: ' 权限。CleanPrint 不会在你没有点击的页面上后台运行。',
+      privNoTrackTitle: '零统计、零遥测：',
+      privNoTrackDesc: '没有 Google Analytics、没有崩溃追踪、没有外部云端 PDF 服务器，也不收集任何个人数据。',
+      policyLabel: '完整公开隐私政策：'
+    }
+  };
+  var lang = 'en';
+
+  function t(key) {
+    return I18N[lang][key];
+  }
+
+  function applyLanguage() {
+    document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+    if (lang !== 'zh') return;
+    document.title = t('title');
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n]'), function (node) {
+      node.textContent = t(node.getAttribute('data-i18n'));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-label]'), function (node) {
+      node.setAttribute('aria-label', t(node.getAttribute('data-i18n-label')));
+    });
+  }
 
   function storageGet(keys) {
     if (!api || !api.storage || !api.storage.local) return Promise.resolve({});
@@ -42,14 +115,14 @@
     var inp = document.getElementById('optLicenseInput');
 
     if (licObj && licObj.unlocked) {
-      badge.textContent = 'PRO LIFETIME UNLOCKED';
+      badge.textContent = t('badgePro');
       badge.classList.add('pro');
       inp.value = licObj.key || '••••••••-GUMROAD-VERIFIED';
-      statusEl.textContent = 'Active Gumroad Pro License verified. All Multi-Tab & Booklet features unlocked.';
+      statusEl.textContent = t('statusPro');
       statusEl.className = 'status-msg ok';
       resetBtn.classList.remove('hidden');
     } else {
-      badge.textContent = 'FREE EDITION';
+      badge.textContent = t('badgeFree');
       badge.classList.remove('pro');
       resetBtn.classList.add('hidden');
     }
@@ -58,7 +131,10 @@
   function initOptions() {
     var sdkUnlocked = Boolean(root.CraftLeafSDK && root.CraftLeafSDK.isUnlocked('cleanPrintPro', 'CLEANPRO'));
 
-    storageGet([SETTINGS_KEY, LICENSE_KEY]).then(function (data) {
+    storageGet([SETTINGS_KEY, LICENSE_KEY, LANG_KEY]).then(function (data) {
+      var savedLang = data[LANG_KEY];
+      lang = savedLang === 'zh' || (savedLang !== 'en' && /^zh/i.test(navigator.language || '')) ? 'zh' : 'en';
+      applyLanguage();
       var prefs = data[SETTINGS_KEY] || { lowInk: true, hideImages: false, fontSize: 12 };
       document.getElementById('optLowInk').checked = Boolean(prefs.lowInk);
       document.getElementById('optHideImages').checked = Boolean(prefs.hideImages);
@@ -87,7 +163,7 @@
       var raw = (document.getElementById('optLicenseInput').value || '').trim();
       var statusEl = document.getElementById('optLicenseStatus');
       if (!raw || !root.CraftLeafSDK) {
-        statusEl.textContent = 'Please paste the Gumroad License Key from your receipt.';
+        statusEl.textContent = t('needKey');
         statusEl.className = 'status-msg err';
         return;
       }
@@ -105,8 +181,8 @@
           });
         } else {
           statusEl.textContent = res && res.reason === 'network_error'
-            ? 'Network unreachable — please connect to verify your Gumroad License Key.'
-            : 'Invalid or refunded Gumroad License Key. Expected XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX.';
+            ? t('offline')
+            : t('invalid');
           statusEl.className = 'status-msg err';
         }
       });
@@ -121,7 +197,7 @@
       patch[LICENSE_KEY] = { unlocked: false };
       storageSet(patch).then(function () {
         document.getElementById('optLicenseInput').value = '';
-        document.getElementById('optLicenseStatus').textContent = 'License cleared on this browser profile.';
+        document.getElementById('optLicenseStatus').textContent = t('cleared');
         document.getElementById('optLicenseStatus').className = 'status-msg';
         renderLicenseUi({ unlocked: false });
       });
@@ -142,7 +218,7 @@
         patch[SETTINGS_KEY] = updated;
         storageSet(patch).then(function () {
           var toast = document.getElementById('optSaveToast');
-          toast.textContent = '✓ Saved!';
+          toast.textContent = t('saved');
           setTimeout(function () { toast.textContent = ''; }, 2200);
         });
       });

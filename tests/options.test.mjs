@@ -4,21 +4,24 @@ import { createPage, pageBody, createRealm, runScript, flush, closePages } from 
 import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
 import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
 import { accessibleName, unnamedControls } from './helpers/a11y.mjs';
+import { englishWords } from './helpers/i18n.mjs';
 
 const SETTINGS = 'cleanprint_settings_v1';
 const LICENSE = 'cleanprint_license_v1';
 const KEY = 'ABCDEF12-3456-7890-ABCD-EF1234567890';
+const LANG = 'cleanprint_lang_v1';
 
 const pages = [];
 afterEach(() => closePages(pages));
 
 /** Opens options.html with options.js, a fake extension API (as `chrome` or `browser`) and a fake licence SDK. */
-async function openOptions({ storage = {}, sdk = createSdk(), apiName = 'chrome', style = 'callback', beforeLoad } = {}) {
+async function openOptions({ storage = {}, sdk = createSdk(), apiName = 'chrome', style = 'callback', language, beforeLoad } = {}) {
   const page = createPage({ url: 'chrome-extension://cleanprint-test/options.html', body: pageBody('options.html') });
   pages.push(page);
   const api = createExtensionApi({ storage, style });
   if (apiName) page.window[apiName] = api;
   if (sdk) page.window.CraftLeafSDK = sdk;
+  if (language !== undefined) Object.defineProperty(page.window, 'navigator', { value: { language }, configurable: true });
   beforeLoad?.(page);
   page.load('options.js');
   await flush();
@@ -51,6 +54,37 @@ test('every control has a name (#30)', async () => {
   assert.deepEqual(unnamedControls(page.document), []);
   assert.equal(accessibleName($('optLicenseInput')), 'Gumroad License Key');
   assert.equal(accessibleName($('optFontSize')), 'Default Print Font Size (pt)');
+});
+
+test('the page follows the popup language: the saved choice, else the browser language (#29)', async () => {
+  const en = await openOptions({ language: 'en-US' });
+  assert.equal(en.page.document.documentElement.lang, 'en');
+  assert.equal(en.$('optBtnVerify').textContent, 'Verify & Activate');
+
+  const zh = await openOptions({ storage: { [LANG]: 'zh' }, sdk: createSdk({ licenses: { [KEY]: VALID } }) });
+  const doc = zh.page.document;
+  assert.equal(doc.documentElement.lang, 'zh-CN');
+  assert.equal(doc.title, 'CleanPrint 网页与 AI 对话转 PDF — 设置与激活');
+  assert.deepEqual(englishWords(doc), []);
+  assert.equal(accessibleName(zh.$('optLicenseInput')), 'Gumroad 激活密钥');
+  assert.equal(zh.$('optTierBadge').textContent, '免费版');
+
+  await zh.click('optBtnVerify');
+  assert.equal(zh.$('optLicenseStatus').textContent, '请粘贴 Gumroad 收据里的激活密钥。');
+  zh.$('optLicenseInput').value = 'NOT-A-REAL-KEY-123';
+  await zh.click('optBtnVerify');
+  assert.match(zh.$('optLicenseStatus').textContent, /^Gumroad 激活密钥无效或已退款/);
+  zh.$('optLicenseInput').value = KEY;
+  await zh.click('optBtnVerify');
+  assert.deepEqual([zh.$('optTierBadge').textContent, zh.$('optLicenseStatus').textContent], ['PRO 终身版已解锁', 'Gumroad Pro 激活密钥已验证，多标签合集与小册子等全部功能已解锁。']);
+  await zh.click('optBtnDeactivate');
+  assert.equal(zh.$('optLicenseStatus').textContent, '已在此浏览器配置中清除激活密钥。');
+  await zh.click('optBtnSavePrefs');
+  assert.equal(zh.$('optSaveToast').textContent, '✓ 已保存！');
+
+  assert.equal((await openOptions({ language: 'zh-TW' })).$('optBtnVerify').textContent, '验证并激活');
+  assert.equal((await openOptions({ language: 'zh-CN', storage: { [LANG]: 'en' } })).$('optBtnVerify').textContent, 'Verify & Activate');
+  assert.equal((await openOptions({ language: '' })).page.document.documentElement.lang, 'en');
 });
 
 test('without saved preferences the defaults are shown', async () => {
