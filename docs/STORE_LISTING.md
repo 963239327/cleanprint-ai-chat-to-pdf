@@ -18,7 +18,7 @@ Link a store from the README only once its listing answers HTTP 200, and drop th
 - **Summary (≤ 132, = `manifest.description`):** `Print or save web articles and AI chats as clean vector PDFs or Markdown. Strips clutter, saves ink. 100% local, zero tracking.` (127)
 - **One AI product name in the whole text, in the title** (#9): store search matches names, and on AMO every listing in the top results for "chatgpt to pdf" and "save chatgpt" names ChatGPT in its title (2026-12-09), while the old title `CleanPrint & AI-Chat to PDF Studio` ranked nowhere in the top 50. The summary and the description stay brand-free; `npm run pack` fails on a second AI product name or on a title or summary that differs from the manifests.
 - **No lists of sites or brands** in the summary or the description: the Chrome Web Store rejected 1.1.2 for keyword spam (Yellow Argon) over the list of six AI chat sites. Say "AI chats" or "AI chat sites"; a single brand only inside a real sentence.
-- **Category:** Productivity (Edge: Productivity; Chrome: Productivity → Tools)
+- **Category:** Productivity (Edge: Productivity; Chrome: Productivity → Tools); AMO: Download Management, Feeds, News & Blogging, Appearance with tags `chat`, `download` (#27, as PrintFriendly; set by `PATCH /api/v5/addons/addon/cleanprint-ai-chat-to-pdf/` with `categories.firefox` slugs `download-management`, `feeds-news-blogging`, `appearance`)
 - **Keywords (Edge, max 7):** `print`, `pdf`, `chatgpt pdf`, `clean print`, `reader view`, `ai chat export`, `markdown export`
 - **Homepage / support:** `https://963239327.github.io/craftleaf-studio/extensions/cleanprint/` · `…/cleanprint/#support`
 - **Privacy policy:** `https://963239327.github.io/craftleaf-studio/extensions/cleanprint/#privacy`
@@ -49,6 +49,39 @@ PRIVACY
 • No analytics, no ads, no tracking. Settings, queued clips and your licence key are kept in the browser's local extension storage.
 • The only network request is the licence check you start when you enter a Pro key (Gumroad's /v2/licenses/verify), repeated when an extension page opens to confirm the key is still valid.
 • Permissions: activeTab, scripting and storage only — no access to your sites until you click the extension.
+```
+
+## zh-CN (AMO)
+
+AMO's `zh-CN` translation of the listing (#26), set by `PATCH /api/v5/addons/addon/cleanprint-ai-chat-to-pdf/` with `{name|summary|description: {"zh-CN": …}}`; the package has no `_locales`, so an upload never changes it. The same rules apply: one AI product, in the name (DeepSeek, the AI site Chinese users search for most), no site lists, and the Pro price as the US$ Gumroad price the popup shows (#13), never CNY. `npm run pack` checks the name (≤ 50, AMO), the summary (≤ 132) and the brand count.
+
+- **Name (≤ 50):** `CleanPrint：DeepSeek 对话导出 PDF 和 Markdown`
+- **Summary (≤ 132):** `把 AI 对话和网页文章存成干净的矢量 PDF 或 Markdown：去掉广告和侧栏，长代码自动换行，省墨打印。全部在本地处理，不追踪。`
+
+### Description (zh-CN)
+
+```text
+在浏览器里把任意网页文章或 AI 对话打印或保存为干净、文字可选中的矢量 PDF，或导出为 Markdown，全程在本地完成。
+
+免费
+• 一键净化网页 / AI 对话：去掉导航栏、侧栏、广告、Cookie 提示和悬浮控件，保留标题、列表、表格、代码块、引用和图片。
+• 在常见的 AI 对话网站上，对话排成带编号的提问卡片和回答卡片。
+• 代码块自动换行，不会在页面边缘被截断，并标出语言；表格和较短的代码块不跨页拆开。
+• 数学公式按真正的数学排版打印，导出 Markdown 时保留为 LaTeX。
+• Eco 省墨模式：用细边框代替深色背景和代码底色。
+• 字号 10 到 17 pt 可调，可隐藏图片，用浏览器自带的矢量 PDF 引擎打印或另存为 PDF。
+• 导出 .md：带 front matter（标题、来源、平台、日期）的 Markdown，直接放进你的笔记软件。
+
+PRO（US$5.99，在 Gumroad 一次性购买终身密钥）
+• 多标签页打印队列：从多个标签页收集整页、AI 对话或选中内容，合并打印成一本带可点击目录的合集。
+• 四种额外的合集主题：学术论文衬线、极简瑞士网格、紧凑双栏复习页、横向双页对折小册子。
+• 打印队列时去掉浏览器自带的网址和日期页眉页脚。
+
+隐私
+• 页面在本地处理；你收集或打印的内容不会离开你的设备。
+• 没有统计，没有广告，不追踪。设置、队列中的内容和你的授权密钥都保存在浏览器的本地扩展存储里。
+• 唯一的网络请求是你输入 Pro 密钥时发起的授权验证（Gumroad 的 /v2/licenses/verify），之后每次打开扩展页面会再次确认密钥仍然有效。
+• 权限只有 activeTab、scripting 和 storage：在你点击扩展之前，它无法访问你的任何网站。
 ```
 
 ### Single purpose

@@ -46,6 +46,15 @@ if (!listedDescription) fail('docs/STORE_LISTING.md: ### Description text block 
 const storeText = [chromium.name, chromium.description, listedDescription || ''].join('\n');
 const brands = AI_BRANDS.filter((b) => new RegExp(`\\b${b}\\b`, 'i').test(storeText));
 if (brands.length > 1) fail(`store copy names ${brands.length} AI products (${brands.join(', ')}); at most one (keyword spam, L-0100)`);
+// AMO zh-CN translation (#26): same one-brand rule, AMO's 50-character name and the 132-character summary.
+const zhName = listing.match(/^- \*\*Name \(≤ 50\):\*\* `([^`]+)`/m)?.[1];
+const zhSummary = listing.match(/^- \*\*Summary \(≤ 132\):\*\* `([^`]+)`/m)?.[1];
+const zhDescription = listing.match(/^### Description \(zh-CN\)\s+```text\n([\s\S]*?)```/m)?.[1];
+if (!zhName || !zhSummary || !zhDescription) fail('docs/STORE_LISTING.md: zh-CN (AMO) name, summary or description missing');
+if ((zhName || '').length > 50) fail(`docs/STORE_LISTING.md: zh-CN name is ${zhName.length} characters (AMO limit 50)`);
+if ((zhSummary || '').length > 132) fail(`docs/STORE_LISTING.md: zh-CN summary is ${zhSummary.length} characters (limit 132)`);
+const zhBrands = AI_BRANDS.filter((b) => new RegExp(`(^|[^A-Za-z])${b}([^A-Za-z]|$)`, 'i').test([zhName, zhSummary, zhDescription].join('\n')));
+if (zhBrands.length > 1) fail(`zh-CN store copy names ${zhBrands.length} AI products (${zhBrands.join(', ')}); at most one (keyword spam, L-0100)`);
 if (!chromium.background?.service_worker) fail('src/manifest.json: background.service_worker missing');
 if (!firefox.browser_specific_settings?.gecko?.id) fail('manifest.firefox.json: gecko id missing');
 
