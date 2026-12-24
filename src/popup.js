@@ -274,6 +274,11 @@
     document.getElementById('btnPrint').disabled = true;
   }
 
+  function syncProControls() {
+    document.getElementById('selTheme').value = (uiState.isPro && uiState.settings.theme) || 'standard';
+    document.getElementById('chkRemoveHeaderFooter').checked = uiState.isPro && Boolean(uiState.settings.removeHeaderFooter);
+  }
+
   function syncProVisualState() {
     var tierBadge = document.getElementById('tierBadge');
     var proLockLabel = document.getElementById('proLockLabel');
@@ -382,6 +387,7 @@
         root.CraftLeafSDK.verifyLicense('cleanPrintPro', licObj.key.trim()).then(function (vRes) {
           if (vRes && vRes.valid) {
             uiState.isPro = true;
+            syncProControls();
             syncProVisualState();
           } else if (vRes && vRes.reason !== 'network_error') {
             var clearPatch = {};
@@ -391,12 +397,9 @@
         });
       }
 
+      // Saved Pro choices stay in uiState.settings while the key is checked; the purifier ignores them for free users (#28).
       if (stored[SETTINGS_KEY]) {
         uiState.settings = Object.assign({}, uiState.settings, stored[SETTINGS_KEY]);
-      }
-      if (!uiState.isPro) {
-        if (uiState.settings.theme !== 'standard') uiState.settings.theme = 'standard';
-        uiState.settings.removeHeaderFooter = false;
       }
 
       var queueItems = Array.isArray(stored[QUEUE_KEY]) ? stored[QUEUE_KEY] : [];
@@ -407,9 +410,7 @@
       document.getElementById('chkHideImages').checked = Boolean(uiState.settings.hideImages);
       document.getElementById('rngFontSize').value = String(uiState.settings.fontSize || 12);
       document.getElementById('fontSizeVal').textContent = (uiState.settings.fontSize || 12) + 'pt';
-      document.getElementById('selTheme').value = uiState.settings.theme || 'standard';
-      document.getElementById('chkRemoveHeaderFooter').checked = Boolean(uiState.settings.removeHeaderFooter);
-
+      syncProControls();
       syncProVisualState();
 
       if (tab && tab.id && root.CleanPrintPages.isScriptableUrl(tab.url || '')) {
@@ -549,6 +550,7 @@
             msgEl.textContent = t('keyValidMsg');
             msgEl.className = 'license-msg ok';
             showQueueFeedback(t('keyValidMsg'), false);
+            syncProControls();
             syncProVisualState();
             saveAndPushSettings();
           });

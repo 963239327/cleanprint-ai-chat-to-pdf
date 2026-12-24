@@ -440,6 +440,33 @@ test('saved settings are shown; Pro-only ones are reset for free users', async (
   assert.equal(freeDefaultTheme.$('selTheme').value, 'standard');
 });
 
+test('a saved Pro theme and header remover survive reopening the popup while the key is re-checked (#28)', async () => {
+  let release;
+  const sdk = createSdk();
+  sdk.verifyLicense = () => new Promise((resolve) => { release = resolve; });
+  const stored = { lowInk: true, hideImages: false, fontSize: 12, theme: 'academic-serif', removeHeaderFooter: true };
+  const p = await openPopup({ sdk, storage: { [SETTINGS]: stored, [LICENSE]: { key: KEY } } });
+  assert.equal(p.text('tierBadge'), 'FREE');
+  assert.equal(p.$('selTheme').value, 'standard');
+  assert.equal(p.$('chkRemoveHeaderFooter').checked, false);
+
+  await p.click('btnPurify');
+  const root = () => p.tabPage.document.getElementById('cleanprint-studio-root');
+  const pageRule = () => p.tabPage.document.getElementById('cleanprint-studio-style').textContent;
+  assert.equal(root().classList.contains('cp-theme-standard'), true, 'unverified, the reader stays free');
+  await p.change('chkLowInk', 'checked', false);
+  assert.deepEqual(p.api.data[SETTINGS], { ...stored, lowInk: false }, 'a save before the check keeps the Pro choices');
+
+  release(VALID);
+  await flush();
+  assert.equal(p.text('tierBadge'), 'PRO');
+  assert.equal(p.$('selTheme').value, 'academic-serif');
+  assert.equal(p.$('chkRemoveHeaderFooter').checked, true);
+  await p.click('btnPrint');
+  assert.equal(root().classList.contains('cp-theme-academic-serif'), true);
+  assert.match(pageRule(), /^@page \{ margin: 0mm; \}/);
+});
+
 test('Pro themes and header removal ask free users for a key instead', async () => {
   const p = await openPopup();
   await p.change('selTheme', 'value', 'academic-serif');
@@ -570,6 +597,14 @@ test('Unlock verifies the key, saves it and turns on Pro', async () => {
   assert.deepEqual(p.feedback(), ['Pro Studio Unlocked! Lifetime features active.', 'feedback-line']);
   assert.equal(p.text('tierBadge'), 'PRO');
   assert.deepEqual(p.api.data[SETTINGS], { lowInk: true, hideImages: false, fontSize: 12, theme: 'standard', removeHeaderFooter: false });
+
+  const stored = { lowInk: true, hideImages: false, fontSize: 12, theme: 'minimalist-swiss', removeHeaderFooter: true };
+  const back = await openPopup({ sdk: createSdk({ licenses: { [KEY]: VALID } }), storage: { [SETTINGS]: stored } });
+  back.$('inpLicenseKey').value = KEY;
+  await back.click('btnVerifyKey');
+  assert.equal(back.$('selTheme').value, 'minimalist-swiss', 'unlocking again brings back the saved Pro theme');
+  assert.equal(back.$('chkRemoveHeaderFooter').checked, true);
+  assert.deepEqual(back.api.data[SETTINGS], stored);
 });
 
 test('Unlock rejects empty, unknown and unverifiable keys', async () => {
