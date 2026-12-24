@@ -54,7 +54,8 @@
       clippedOk: 'Clipped to Print Queue! Total items: ',
       clippedSelOk: 'Clipped highlighted selection! Total items: ',
       keyValidMsg: 'Pro Studio Unlocked! Lifetime features active.',
-      keyInvalidMsg: 'Invalid or refunded Gumroad License Key (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX).'
+      keyInvalidMsg: 'Invalid or refunded Gumroad License Key (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX).',
+      licenseKeyLabel: 'Gumroad License Key'
     },
     zh: {
       clutterRemoved: '移除广告杂项',
@@ -95,7 +96,8 @@
       clippedOk: '已加入合并打印队列！当前共 ',
       clippedSelOk: '已截取选中内容入队！当前共 ',
       keyValidMsg: 'Pro 专业版已永久激活！全部高级功能已解锁。',
-      keyInvalidMsg: 'Gumroad 激活密钥无效或已退款，请核对订单回执上的 License Key'
+      keyInvalidMsg: 'Gumroad 激活密钥无效或已退款，请核对订单回执上的 License Key',
+      licenseKeyLabel: 'Gumroad 激活密钥'
     }
   };
 
@@ -255,6 +257,11 @@
       } else {
         node.textContent = t(key);
       }
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-i18n-label]'), function (node) {
+      var label = t(node.getAttribute('data-i18n-label'));
+      node.setAttribute('aria-label', label);
+      if (node.hasAttribute('title')) node.setAttribute('title', label);
     });
     document.getElementById('restrictedText').textContent = t(restrictedKey());
   }

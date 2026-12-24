@@ -251,6 +251,7 @@
         type: 'button',
         className: 'icon-btn',
         title: 'Move Up',
+        'aria-label': 'Move up: ' + (idx + 1) + '. ' + clip.title,
         textContent: '↑',
         onClick: function () {
           if (idx === 0) return;
@@ -266,6 +267,7 @@
         type: 'button',
         className: 'icon-btn',
         title: 'Move Down',
+        'aria-label': 'Move down: ' + (idx + 1) + '. ' + clip.title,
         textContent: '↓',
         onClick: function () {
           if (idx >= studioState.clips.length - 1) return;
@@ -281,6 +283,7 @@
         type: 'button',
         className: 'icon-btn',
         title: 'Remove',
+        'aria-label': 'Remove: ' + (idx + 1) + '. ' + clip.title,
         textContent: '✕',
         onClick: function () {
           studioState.clips.splice(idx, 1);

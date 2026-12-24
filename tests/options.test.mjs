@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createPage, pageBody, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
 import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
 import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
+import { accessibleName, unnamedControls } from './helpers/a11y.mjs';
 
 const SETTINGS = 'cleanprint_settings_v1';
 const LICENSE = 'cleanprint_license_v1';
@@ -43,6 +44,13 @@ test('saved preferences are shown, and the free edition when nothing is unlocked
   assert.equal($('optFontSize').value, '14.5');
   assert.deepEqual(licenseUi($), { badge: 'FREE EDITION', pro: false, resetVisible: false });
   assert.deepEqual(sdk.calls, [['isUnlocked', 'cleanPrintPro', 'CLEANPRO']]);
+});
+
+test('every control has a name (#30)', async () => {
+  const { page, $ } = await openOptions();
+  assert.deepEqual(unnamedControls(page.document), []);
+  assert.equal(accessibleName($('optLicenseInput')), 'Gumroad License Key');
+  assert.equal(accessibleName($('optFontSize')), 'Default Print Font Size (pt)');
 });
 
 test('without saved preferences the defaults are shown', async () => {

@@ -4,6 +4,7 @@ import { createPage, pageBody, createRealm, runScript, flush, closePages } from 
 import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
 import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
 import { readDocx } from './helpers/docx.mjs';
+import { accessibleName, unnamedControls } from './helpers/a11y.mjs';
 
 const QUEUE = 'cleanprint_queue_v1';
 const LICENSE = 'cleanprint_license_v1';
@@ -64,6 +65,18 @@ test('an empty queue shows the empty binder and the Pro gate', async () => {
   assert.deepEqual(texts('.binder-stats span'), ['0 Clipped Sources', '0 Total Words (~1 Pages)', 'Compiled: 2026-12-06']);
   assert.deepEqual(texts('.empty-state h2'), ['Your Multi-Article Print Queue is Ready']);
   assert.equal(sheet().querySelector('.binder-toc'), null);
+});
+
+test('every control has a name, and each clip button names its clip (#30)', async () => {
+  const { page, $ } = await openStudio({ storage: { [QUEUE]: [clip(1), clip(2)] } });
+  assert.deepEqual(unnamedControls(page.document), []);
+  assert.equal(accessibleName($('inpStudioKey')), 'Gumroad License Key');
+  assert.equal(accessibleName($('selStudioTheme')), 'LAYOUT & TYPOGRAPHY THEME');
+  assert.equal(accessibleName($('rngStudioFont')), 'Body Font Size');
+  assert.deepEqual([...$('clipItemsList').querySelectorAll('button')].map(accessibleName), [
+    'Move up: 1. Clip 1', 'Move down: 1. Clip 1', 'Remove: 1. Clip 1',
+    'Move up: 2. Clip 2', 'Move down: 2. Clip 2', 'Remove: 2. Clip 2',
+  ]);
 });
 
 test('Pro users do not see the gate', async () => {

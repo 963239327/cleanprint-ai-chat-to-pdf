@@ -4,6 +4,7 @@ import { createPage, pageBody, createRealm, runScript, flush, closePages } from 
 import { createExtensionApi, callsTo, deliverMessage } from './helpers/extension-api.mjs';
 import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
 import { ARTICLE } from './helpers/fixtures.mjs';
+import { accessibleName, unnamedControls } from './helpers/a11y.mjs';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
@@ -318,6 +319,20 @@ test('switching the language while the reader is open keeps the restore label', 
   await p.click('btnPurify');
   await p.click('langBtn');
   assert.equal(p.text('btnPurifyLabel'), '退出净版 · 恢复原网页');
+});
+
+test('every control has a name, in the chosen language (#30)', async () => {
+  const p = await openPopup();
+  assert.deepEqual(unnamedControls(p.popup.document), []);
+  assert.equal(accessibleName(p.$('inpLicenseKey')), 'Gumroad License Key');
+  assert.equal(accessibleName(p.$('rngFontSize')), 'Print Font Size');
+  assert.equal(accessibleName(p.$('btnFooterOptions')), 'Settings & Privacy');
+  assert.equal(p.$('btnFooterOptions').title, 'Settings & Privacy');
+
+  await p.click('langBtn');
+  assert.equal(accessibleName(p.$('inpLicenseKey')), 'Gumroad 激活密钥');
+  assert.equal(accessibleName(p.$('btnFooterOptions')), '偏好与隐私说明');
+  assert.equal(p.$('btnFooterOptions').title, '偏好与隐私说明');
 });
 
 test('a label without a translation shows its key', async () => {

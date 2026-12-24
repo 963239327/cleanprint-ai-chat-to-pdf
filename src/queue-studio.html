@@ -23,7 +23,7 @@
           Paste your <strong>CleanPrint Pro</strong> or <strong>CraftLeaf All-Access Pass</strong> Gumroad License Key to export multi-tab combined PDFs with auto Table of Contents &amp; Booklet themes.
         </p>
         <div class="pro-gate-row">
-          <input type="text" id="inpStudioKey" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" spellcheck="false" />
+          <input type="text" id="inpStudioKey" aria-label="Gumroad License Key" placeholder="XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX" spellcheck="false" />
           <button type="button" class="btn btn-emerald" id="btnStudioUnlock">Unlock</button>
         </div>
         <div class="pro-gate-links">
@@ -34,13 +34,13 @@
 
       <div class="sb-card">
         <div class="sb-label">COMBINED DOCUMENT HEADER</div>
-        <input type="text" id="inpDocTitle" class="text-input" value="CleanPrint Research &amp; AI-Chat Compendium" placeholder="Binder Title" />
-        <input type="text" id="inpDocSubtitle" class="text-input mt-6" value="Compiled Locally with CleanPrint Studio · Vector Print Edition" placeholder="Optional Subtitle / Project Name" />
+        <input type="text" id="inpDocTitle" aria-label="Binder title" class="text-input" value="CleanPrint Research &amp; AI-Chat Compendium" placeholder="Binder Title" />
+        <input type="text" id="inpDocSubtitle" aria-label="Binder subtitle" class="text-input mt-6" value="Compiled Locally with CleanPrint Studio · Vector Print Edition" placeholder="Optional Subtitle / Project Name" />
       </div>
 
       <div class="sb-card">
-        <div class="sb-label">LAYOUT &amp; TYPOGRAPHY THEME</div>
-        <select id="selStudioTheme" class="text-input">
+        <div class="sb-label" id="lblStudioTheme">LAYOUT &amp; TYPOGRAPHY THEME</div>
+        <select id="selStudioTheme" class="text-input" aria-labelledby="lblStudioTheme">
           <option value="academic-serif">Academic Serif Paper (Journal)</option>
           <option value="standard">Modern Clean Sans</option>
           <option value="minimalist-swiss">Minimalist Swiss Grid</option>
@@ -71,10 +71,10 @@
 
         <div class="slider-wrap mt-8">
           <div class="slider-top">
-            <span>Body Font Size</span>
+            <span id="lblStudioFontTitle">Body Font Size</span>
             <strong id="lblStudioFont">11.5pt</strong>
           </div>
-          <input type="range" id="rngStudioFont" min="9.5" max="15.5" step="0.5" value="11.5" />
+          <input type="range" id="rngStudioFont" aria-labelledby="lblStudioFontTitle" min="9.5" max="15.5" step="0.5" value="11.5" />
         </div>
       </div>
 
