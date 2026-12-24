@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { createPage, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
 import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
 import { ARTICLE, CHATGPT, MATH_CHAT } from './helpers/fixtures.mjs';
+import { readDocx } from './helpers/docx.mjs';
 
 const pages = [];
 afterEach(() => closePages(pages));
@@ -14,6 +15,7 @@ function openTab({ url = 'https://blog.example/post', body = ARTICLE, title, chr
   pages.push(page);
   if (chrome) page.window.chrome = chrome;
   beforeLoad?.(page);
+  page.load('docx.js');
   page.load('purifier.js');
   const { document } = page;
   const overlay = () => document.getElementById('cleanprint-studio-root');
@@ -59,7 +61,7 @@ test('activate draws the reader over the page and reports its status', () => {
   assert.deepEqual(tab.texts('.cp-doc-title'), ['Field Notes on Vector PDFs']);
   assert.deepEqual(tab.texts('.cp-doc-meta span'), ['Source: blog.example', `${status.wordCount} words · ~1 pg`, 'Purified: 2026-12-06']);
   assert.equal(tab.overlay().querySelectorAll('.cp-content-flow .cp-para').length, 3);
-  assert.deepEqual(tab.texts('.cp-toolbar button'), ['Eco Low-Ink: ON', 'Images: Shown', 'A-', 'A+', '+ Queue (Pro)', 'Export .md', 'Print / Save Vector PDF', 'Exit Reader']);
+  assert.deepEqual(tab.texts('.cp-toolbar button'), ['Eco Low-Ink: ON', 'Images: Shown', 'A-', 'A+', '+ Queue (Pro)', 'Export .md', 'Export .docx', 'Print / Save Vector PDF', 'Exit Reader']);
   assert.match(tab.style(), /--cp-font-size: 13pt;/);
   assert.deepEqual(tab.scrolls, [[0, 0]]);
 });
@@ -333,6 +335,45 @@ test('an untitled page exports with the default Markdown heading', async () => {
   const md = await [...tab.blobs.values()][0].blob.text();
   assert.match(md, /^---\ntitle: "CleanPrint Export"\n/);
   assert.match(md, /\n# CleanPrint Export\n\nBody text long enough to read\.\n$/);
+});
+
+test('Export .docx downloads the chat as a Word file named after its title (#24)', async () => {
+  const tab = openTab({ url: 'https://chatgpt.com/c/42', body: CHATGPT, title: 'SQLite WAL: 打印 & Export!' });
+  tab.studio.activate({}, false);
+  tab.button('Export .docx').click();
+
+  assert.equal(tab.feedback(), 'Saved .docx!');
+  const [download] = tab.downloads;
+  assert.equal(download.download, 'sqlite-wal-打印-export.docx');
+  assert.equal(download.attached, true);
+  assert.equal(tab.document.querySelector('a[download]'), null, 'the temporary link is removed');
+  const { blob } = tab.blobs.get(download.href);
+  assert.equal(blob.type, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+
+  const doc = readDocx(new Uint8Array(await blob.arrayBuffer()));
+  assert.deepEqual(doc.text('Title'), ['SQLite WAL: 打印 & Export!']);
+  assert.deepEqual(doc.text('Subtitle'), ['ChatGPT · https://chatgpt.com/c/42 · Exported 2026-12-06 · CleanPrint Studio']);
+  assert.deepEqual(doc.text('Heading1'), ['Prompt #1 (You)', 'Response #2 (ChatGPT)']);
+  assert.deepEqual(doc.text('Code'), ['PRAGMA journal_mode = WAL;']);
+  assert.deepEqual(doc.text('Normal'), ['How do I enable WAL mode in SQLite?', 'Run this once per database:', 'WAL lets readers continue while a writer appends.']);
+  assert.deepEqual(tab.runTimers(), [1500]);
+  assert.equal(tab.blobs.get(download.href).revoked, true);
+});
+
+test('Export .docx keeps formulas as LaTeX and names untitled pages cleanprint-export', async () => {
+  const chat = openTab({ url: 'https://chatgpt.com/c/7', body: MATH_CHAT });
+  chat.studio.activate({}, false);
+  chat.button('Export .docx').click();
+  const math = readDocx(new Uint8Array(await chat.blobs.get(chat.downloads[0].href).blob.arrayBuffer()));
+  assert.ok(math.text('Code').includes('$$\n\\sum_{i=1}^{n} i\n$$'));
+  assert.ok(math.text('TableText').includes('$x^2$'));
+
+  const untitled = openTab({ body: '<h1> </h1><p>Body text long enough to read.</p>', title: '' });
+  untitled.studio.activate({}, false);
+  untitled.button('Export .docx').click();
+  assert.equal(untitled.downloads[0].download, 'cleanprint-export.docx');
+  const doc = readDocx(new Uint8Array(await untitled.blobs.get(untitled.downloads[0].href).blob.arrayBuffer()));
+  assert.deepEqual(doc.text('Title'), ['CleanPrint Export']);
 });
 
 test('updateSettings restyles an open reader and is harmless otherwise', () => {

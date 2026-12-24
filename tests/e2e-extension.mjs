@@ -3,7 +3,7 @@
  * Real-extension smoke for the Release gate: loads the packed Chromium zip (dist/, from `npm run pack`) unpacked in
  * muted headless Chromium and checks the service worker, popup, options and Queue Studio pages, plus the reader on a
  * local Gemini-style chat page, the welcome tab of a first install (exactly one) and the popup's practice-chat
- * offer on an extension store (#20). Fails on any page error or any request that leaves the extension or the local page.
+ * offer on an extension store (#20) and the reader's Export .docx download (#24). Fails on any page error or any request that leaves the extension or the local page.
  * Tooling, not product code (D-018). Run: `npm run pack && node tests/e2e-extension.mjs`
  */
 import assert from 'node:assert/strict';
@@ -14,6 +14,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { readDocx } from './helpers/docx.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -67,7 +68,7 @@ try {
   }
   context.on('request', (req) => {
     const url = req.url();
-    if (!url.startsWith('chrome-extension://') && !url.startsWith(local) && !url.startsWith('data:') && !stubbed.includes(url)) outside.push(url);
+    if (!url.startsWith('chrome-extension://') && !url.startsWith(local) && !url.startsWith('data:') && !url.startsWith('blob:') && !stubbed.includes(url)) outside.push(url);
   });
   const worker = context.serviceWorkers()[0] || (await context.waitForEvent('serviceworker', { timeout: 15000 }));
   const id = new URL(worker.url()).host;
@@ -118,10 +119,12 @@ try {
   await studio.click('#btnLoadSample');
   await studio.waitForTimeout(500);
   assert.ok(await studio.locator('.binder-sheet').count() > 0, 'the sample pack renders a binder');
+  await studio.click('#btnDocxCombined');
+  assert.match(await studio.locator('#studioGateMsg').textContent(), /combined Word file/, 'the combined Word export is Pro');
   await studio.close();
 
   const chat = await open(`${local}/app/1`);
-  await chat.evaluate(fs.readFileSync(path.join(extDir, 'purifier.js'), 'utf8') + '\n;0');
+  for (const file of ['docx.js', 'purifier.js']) await chat.evaluate(fs.readFileSync(path.join(extDir, file), 'utf8') + '\n;0');
   await chat.evaluate(() => window.__CleanPrintStudio.activate({}, true));
   const badges = await chat.locator('#cleanprint-studio-root .cp-qa-badge').allTextContents();
   assert.deepEqual(badges, ['PROMPT #1 · You', 'RESPONSE #2 · Gemini']);
@@ -130,6 +133,20 @@ try {
     const code = document.querySelector('#cleanprint-studio-root .cp-pre code');
     return [getComputedStyle(document.body).overflowY, getComputedStyle(code.parentNode).backgroundColor, getComputedStyle(code).whiteSpace];
   }), ['visible', 'rgba(0, 0, 0, 0)', 'pre-wrap'], 'the page lock and its pre/code styles do not reach the reader (#11, #12)');
+  // Export .docx (#24): a real download that the test's ZIP/XML reader and, on macOS, textutil open.
+  const downloading = chat.waitForEvent('download', { timeout: 10000 });
+  await chat.click('#cleanprint-studio-root .cp-toolbar button:text-is("Export .docx")');
+  const download = await downloading;
+  assert.equal(download.suggestedFilename(), 'gemini-test-chat.docx');
+  const docxPath = path.join(work, 'export.docx');
+  await download.saveAs(docxPath);
+  const docx = readDocx(fs.readFileSync(docxPath));
+  assert.deepEqual(docx.text('Heading1'), ['Prompt #1 (You)', 'Response #2 (Gemini)']);
+  assert.deepEqual(docx.text('Code'), ['PRAGMA journal_mode = WAL;']);
+  if (process.platform === 'darwin') {
+    const txt = execFileSync('textutil', ['-convert', 'txt', '-stdout', docxPath], { encoding: 'utf8' });
+    assert.match(txt, /What is WAL\?[\s\S]*PRAGMA journal_mode = WAL;/, 'textutil reads the turns');
+  }
   await chat.close();
 
   // No restart check: Chromium reinstalls a --load-extension build on every launch (reason "install"), and
@@ -137,7 +154,7 @@ try {
 
   assert.deepEqual(errors, [], 'no page errors');
   assert.deepEqual(outside, [], 'no request leaves the extension or the local page');
-  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio and the Gemini reader work; 0 errors, 0 outside requests`);
+  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio, the Gemini reader and its .docx export work; 0 errors, 0 outside requests`);
 } finally {
   await context?.close();
   server.close();

@@ -307,6 +307,19 @@ body {
   background: #1d4ed8;
 }
 
+.btn-docx {
+  background: transparent;
+  color: var(--sb-text);
+  border: 1px solid var(--sb-border);
+  padding: 9px 14px;
+  font-size: 13px;
+  width: 100%;
+}
+
+.btn-docx:hover {
+  border-color: var(--blue);
+}
+
 .sb-foot-note {
   font-size: 11px;
   color: var(--sb-muted);

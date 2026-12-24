@@ -385,6 +385,31 @@
     });
   }
 
+  // Pro Word export (#24): one .docx with a Heading 1 per clip, built by docx.js.
+  function exportBinderDocx() {
+    var docx = root.__CleanPrintDocx;
+    var title = document.getElementById('inpDocTitle').value.trim() || 'CleanPrint Research Compendium';
+    var sub = document.getElementById('inpDocSubtitle').value.trim();
+    var date = new Date().toISOString().slice(0, 10);
+    var bytes = docx.buildDocx({
+      title: title,
+      meta: [sub, studioState.clips.length + ' clipped sources · Compiled ' + date].filter(Boolean),
+      sections: studioState.clips.map(function (clip) {
+        return {
+          title: clip.title || 'Untitled clip',
+          meta: [clip.platform, clip.domain, clip.url].filter(Boolean).join(' · '),
+          blocks: clip.blocks
+        };
+      })
+    });
+    var url = URL.createObjectURL(new Blob([bytes], { type: docx.MIME }));
+    var a = el('a', { href: url, download: 'cleanprint-binder-' + date + '.docx' });
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
   function renderAll() {
     var gateBox = document.getElementById('proGateBox');
     if (studioState.isPro) {
@@ -527,6 +552,20 @@
         return;
       }
       root.print();
+    });
+
+    document.getElementById('btnDocxCombined').addEventListener('click', function () {
+      if (!studioState.isPro) {
+        document.getElementById('studioGateMsg').textContent = 'Please unlock CleanPrint Pro ($5.99 lifetime) above to export the combined Word file.';
+        document.getElementById('inpStudioKey').focus();
+        return;
+      }
+      if (!studioState.clips.length) {
+        document.getElementById('printStatusHint').textContent = 'Add at least 1 clip (or click "+ Sample Pack") before exporting.';
+        return;
+      }
+      exportBinderDocx();
+      document.getElementById('printStatusHint').textContent = 'Saved ' + studioState.clips.length + ' clip(s) as one .docx file.';
     });
   }
 

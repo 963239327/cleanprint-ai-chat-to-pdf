@@ -19,7 +19,7 @@ Link a store from the README only once its listing answers HTTP 200, and drop th
 - **One AI product name in the whole text, in the title** (#9): store search matches names, and on AMO every listing in the top results for "chatgpt to pdf" and "save chatgpt" names ChatGPT in its title (2026-12-09), while the old title `CleanPrint & AI-Chat to PDF Studio` ranked nowhere in the top 50. The summary and the description stay brand-free; `npm run pack` fails on a second AI product name or on a title or summary that differs from the manifests.
 - **No lists of sites or brands** in the summary or the description: the Chrome Web Store rejected 1.1.2 for keyword spam (Yellow Argon) over the list of six AI chat sites. Say "AI chats" or "AI chat sites"; a single brand only inside a real sentence.
 - **Category:** Productivity (Edge: Productivity; Chrome: Productivity → Tools); AMO: Download Management, Feeds, News & Blogging, Appearance with tags `chat`, `download` (#27, as PrintFriendly; set by `PATCH /api/v5/addons/addon/cleanprint-ai-chat-to-pdf/` with `categories.firefox` slugs `download-management`, `feeds-news-blogging`, `appearance`)
-- **Keywords (Edge, max 7):** `print`, `pdf`, `chatgpt pdf`, `clean print`, `reader view`, `ai chat export`, `markdown export`
+- **Keywords (Edge, max 7):** `print`, `pdf`, `chatgpt pdf`, `clean print`, `chatgpt to word`, `ai chat export`, `markdown export` (`chatgpt to word` replaced `reader view` with the Word export, #24)
 - **Homepage / support:** `https://963239327.github.io/craftleaf-studio/extensions/cleanprint/` · `…/cleanprint/#support`
 - **Privacy policy:** `https://963239327.github.io/craftleaf-studio/extensions/cleanprint/#privacy`
 - **Images:** `assets/promo_1_ai_chat_to_pdf.png`, `assets/promo_2_low_ink_before_after.png`, `assets/promo_3_multi_tab_pro_queue.png` (1280×800); `assets/store/small-promo-440x280.png` (Chrome small tile); `assets/store/edge-logo-300x300.png` (Edge logo).
@@ -28,7 +28,7 @@ Link a store from the README only once its listing answers HTTP 200, and drop th
 ### Description
 
 ```text
-Print or save any web article or AI chat as a clean, selectable vector PDF, or export it as Markdown, entirely inside your browser.
+Print or save any web article or AI chat as a clean, selectable vector PDF, or export it as Word or Markdown, entirely inside your browser.
 
 FREE
 • Purify Article / AI Chat: removes navigation bars, sidebars, ads, cookie banners and floating widgets, and keeps headings, lists, tables, code blocks, quotes and images.
@@ -38,9 +38,10 @@ FREE
 • Eco Low-Ink mode replaces dark backgrounds and code fills with thin borders.
 • Font size from 10 to 17 pt, a Hide Images switch, and Print / Save as PDF with the browser's own vector PDF engine.
 • Export .md: Markdown with front matter (title, source, platform, date) for your notes app.
+• Export .docx: an editable Word document with headings, lists, real tables and code blocks; no daily limit.
 
 PRO ($5.99 one-time lifetime key from Gumroad)
-• Multi-tab print queue: clip whole pages, AI chats or selections from several tabs and print them as one binder with a clickable table of contents.
+• Multi-tab print queue: clip whole pages, AI chats or selections from several tabs and print them as one binder with a clickable table of contents, or export the binder as one Word (.docx) file.
 • Four extra binder themes: Academic Serif, Minimalist Swiss Grid, Compact Two-Column Study Sheet, 2-Up Landscape Booklet.
 • Removes the browser's URL and date header/footer from queue prints.
 
@@ -61,7 +62,7 @@ AMO's `zh-CN` translation of the listing (#26), set by `PATCH /api/v5/addons/add
 ### Description (zh-CN)
 
 ```text
-在浏览器里把任意网页文章或 AI 对话打印或保存为干净、文字可选中的矢量 PDF，或导出为 Markdown，全程在本地完成。
+在浏览器里把任意网页文章或 AI 对话打印或保存为干净、文字可选中的矢量 PDF，或导出为 Word 和 Markdown，全程在本地完成。
 
 免费
 • 一键净化网页 / AI 对话：去掉导航栏、侧栏、广告、Cookie 提示和悬浮控件，保留标题、列表、表格、代码块、引用和图片。
@@ -71,9 +72,10 @@ AMO's `zh-CN` translation of the listing (#26), set by `PATCH /api/v5/addons/add
 • Eco 省墨模式：用细边框代替深色背景和代码底色。
 • 字号 10 到 17 pt 可调，可隐藏图片，用浏览器自带的矢量 PDF 引擎打印或另存为 PDF。
 • 导出 .md：带 front matter（标题、来源、平台、日期）的 Markdown，直接放进你的笔记软件。
+• 导出 .docx：可编辑的 Word 文档，保留标题、列表、真正的表格和代码块，不限每日次数。
 
 PRO（US$5.99，在 Gumroad 一次性购买终身密钥）
-• 多标签页打印队列：从多个标签页收集整页、AI 对话或选中内容，合并打印成一本带可点击目录的合集。
+• 多标签页打印队列：从多个标签页收集整页、AI 对话或选中内容，合并打印成一本带可点击目录的合集，或把整本合集导出为一个 Word（.docx）文件。
 • 四种额外的合集主题：学术论文衬线、极简瑞士网格、紧凑双栏复习页、横向双页对折小册子。
 • 打印队列时去掉浏览器自带的网址和日期页眉页脚。
 
@@ -94,7 +96,7 @@ PRO（US$5.99，在 Gumroad 一次性购买终身密钥）
 CleanPrint v1.1.7 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
 
 Test steps
-1. Open any article or a ChatGPT / Claude / Gemini chat, click the CleanPrint toolbar icon, then "Purify Article / AI Chat". The page is replaced by a clean reader with a toolbar (Low-Ink, Images, font size, Print, Export .md, Exit Reader).
+1. Open any article or a ChatGPT / Claude / Gemini chat, click the CleanPrint toolbar icon, then "Purify Article / AI Chat". The page is replaced by a clean reader with a toolbar (Low-Ink, Images, font size, Print, Export .md, Export .docx, Exit Reader).
 2. "Print / Save PDF" opens the browser's print dialog.
 3. On first install a local welcome tab opens (extension files only, no network); it never opens on an update or a reload.
 4. Pro: open Queue Studio from the popup and click "+ Sample Pack" to see a multi-article binder with a table of contents without a licence key.

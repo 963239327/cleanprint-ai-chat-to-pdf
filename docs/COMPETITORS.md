@@ -31,7 +31,7 @@ CleanPrint for comparison (2026-12-23): AMO 1 daily user, 0 ratings; Edge 0 acti
 
 ## Gaps that cost us users or sales
 
-1. No Word export ([#24](https://github.com/963239327/cleanprint-ai-chat-to-pdf/issues/24)).
+1. No Word export ([#24](https://github.com/963239327/cleanprint-ai-chat-to-pdf/issues/24); built 2026-12-23, free and uncapped, ships in the next store update).
 2. Not on the Chrome Web Store (owner choice on 2026-12-20, publisher slot limit; [#21](https://github.com/963239327/cleanprint-ai-chat-to-pdf/issues/21)).
 3. Fewer sites (Grok, Google AI Mode: [#19](https://github.com/963239327/cleanprint-ai-chat-to-pdf/issues/19), closed as later).
 4. No ratings, so we rank low in store search.

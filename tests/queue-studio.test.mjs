@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createPage, pageBody, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
 import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
 import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
+import { readDocx } from './helpers/docx.mjs';
 
 const QUEUE = 'cleanprint_queue_v1';
 const LICENSE = 'cleanprint_license_v1';
@@ -31,6 +32,7 @@ async function openStudio({ storage = {}, sdk = createSdk(), apiName = 'chrome',
   if (apiName) page.window[apiName] = api;
   if (sdk) page.window.CraftLeafSDK = sdk;
   beforeLoad?.(page);
+  page.load('docx.js');
   page.load('queue-studio.js');
   await flush();
   const { document, window } = page;
@@ -279,6 +281,46 @@ test('printing the combined PDF needs Pro and at least one clip', async () => {
   const ready = await openStudio({ sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: [clip(1)] } });
   await ready.click('btnPrintCombined');
   assert.deepEqual(ready.page.printed, ['print']);
+});
+
+test('the combined Word export needs Pro and at least one clip (#24)', async () => {
+  const locked = await openStudio({ storage: { [QUEUE]: [clip(1)] } });
+  await locked.click('btnDocxCombined');
+  assert.match(locked.$('studioGateMsg').textContent, /^Please unlock CleanPrint Pro .* combined Word file\.$/);
+  assert.equal(locked.page.document.activeElement, locked.$('inpStudioKey'));
+  assert.deepEqual(locked.page.downloads, []);
+
+  const empty = await openStudio({ sdk: createSdk({ unlocked: true }) });
+  await empty.click('btnDocxCombined');
+  assert.equal(empty.$('printStatusHint').textContent, 'Add at least 1 clip (or click "+ Sample Pack") before exporting.');
+  assert.deepEqual(empty.page.downloads, []);
+});
+
+test('Pro exports the whole binder as one .docx with a heading per clip (#24)', async () => {
+  const clips = [clip(1), clip(2, { title: '', platform: '', blocks: [{ type: 'qa-turn', turnIndex: 1, role: 'user', speaker: 'You', blocks: [{ type: 'paragraph', text: 'Hi' }] }] })];
+  const studio = await openStudio({ sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: clips } });
+  await studio.click('btnDocxCombined');
+  assert.equal(studio.$('printStatusHint').textContent, 'Saved 2 clip(s) as one .docx file.');
+  const [download] = studio.page.downloads;
+  assert.equal(download.download, 'cleanprint-binder-2026-12-06.docx');
+  assert.equal(studio.page.document.querySelector('a[download]'), null);
+  const { blob } = studio.page.blobs.get(download.href);
+  assert.equal(blob.type, 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  let doc = readDocx(new Uint8Array(await blob.arrayBuffer()));
+  assert.deepEqual(doc.text('Title'), ['CleanPrint Research & AI-Chat Compendium']);
+  assert.deepEqual(doc.text('Subtitle'), ['Compiled Locally with CleanPrint Studio · Vector Print Edition', '2 clipped sources · Compiled 2026-12-06', 'Platform 1 · site1.example · https://site1.example/post', 'site2.example · https://site2.example/post']);
+  assert.deepEqual(doc.text('Heading1'), ['Clip 1', 'Untitled clip']);
+  assert.deepEqual(doc.text('Heading2'), ['Prompt #1 (You)']);
+  assert.deepEqual(doc.text('Normal'), ['Body of clip 1.', 'Hi']);
+  assert.deepEqual(studio.page.runTimers(), [1500]);
+  assert.equal(studio.page.blobs.get(download.href).revoked, true);
+
+  studio.$('inpDocTitle').value = '  ';
+  studio.$('inpDocSubtitle').value = '';
+  await studio.click('btnDocxCombined');
+  doc = readDocx(new Uint8Array(await studio.page.blobs.get(studio.page.downloads[1].href).blob.arrayBuffer()));
+  assert.deepEqual(doc.text('Title'), ['CleanPrint Research Compendium']);
+  assert.equal(doc.text('Subtitle')[0], '2 clipped sources · Compiled 2026-12-06');
 });
 
 test('a saved key is re-verified on open to lift the gate', async () => {

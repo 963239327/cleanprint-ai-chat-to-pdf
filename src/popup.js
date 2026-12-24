@@ -168,7 +168,7 @@
       try {
         var p = api.scripting.executeScript({
           target: { tabId: tabId },
-          files: ['purifier.js']
+          files: ['docx.js', 'purifier.js']
         }, function () {
           if (api.runtime && api.runtime.lastError) {
             resolve(false);

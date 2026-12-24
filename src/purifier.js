@@ -1175,6 +1175,16 @@
       }
     });
 
+    var docxBtn = el('button', {
+      type: 'button',
+      className: 'cp-tb-btn',
+      textContent: 'Export .docx',
+      onClick: function () {
+        exportDocxFile(parsed);
+        clipFeedback.textContent = 'Saved .docx!';
+      }
+    });
+
     var printBtn = el('button', {
       type: 'button',
       className: 'cp-tb-btn cp-tb-primary',
@@ -1202,6 +1212,7 @@
       plusBtn,
       clipBtn,
       mdBtn,
+      docxBtn,
       printBtn,
       exitBtn,
       clipFeedback
@@ -1272,23 +1283,42 @@
     return fm.join('\n');
   }
 
-  function exportMarkdownFile(parsed) {
-    /* node:coverage ignore next */ // defensive: the toolbar always passes the parsed page
-    var src = parsed || state.lastParsed || parseDocument(document, document.location, false);
-    var mdText = serializeParsedToMarkdown(src);
-    var slug = String(src.title || 'cleanprint-export')
+  function exportSlug(title) {
+    return String(title || 'cleanprint-export')
       .toLowerCase()
       .replace(/[^a-z0-9\u4e00-\u9fff]+/g, '-')
       .replace(/^-+|-+$/g, '')
       .slice(0, 60) || 'cleanprint-export';
-    var blob = new Blob([mdText], { type: 'text/markdown;charset=utf-8' });
+  }
+
+  function downloadBlob(blob, filename) {
     var url = URL.createObjectURL(blob);
-    var a = el('a', { href: url, download: slug + '.md' });
+    var a = el('a', { href: url, download: filename });
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  function exportMarkdownFile(parsed) {
+    /* node:coverage ignore next */ // defensive: the toolbar always passes the parsed page
+    var src = parsed || state.lastParsed || parseDocument(document, document.location, false);
+    var mdText = serializeParsedToMarkdown(src);
+    downloadBlob(new Blob([mdText], { type: 'text/markdown;charset=utf-8' }), exportSlug(src.title) + '.md');
     return mdText;
+  }
+
+  // Word export (#24): the same parsed blocks as the Markdown export, built by docx.js (injected just before this file).
+  function exportDocxFile(parsed) {
+    var docx = root.__CleanPrintDocx;
+    var bytes = docx.buildDocx({
+      title: parsed.title || 'CleanPrint Export',
+      meta: [
+        [parsed.platform, parsed.url, 'Exported ' + new Date().toISOString().slice(0, 10), generatorName()].filter(Boolean).join(' · ')
+      ],
+      sections: [{ blocks: parsed.blocks }]
+    });
+    downloadBlob(new Blob([bytes], { type: docx.MIME }), exportSlug(parsed.title) + '.docx');
   }
 
   function buildClipObject(parsed) {

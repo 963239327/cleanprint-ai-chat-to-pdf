@@ -101,7 +101,7 @@ test('on an article tab the popup shows what the purifier measured', async () =>
   assert.deepEqual(p.metrics(), ['Web Article · Local Mode', '4', '~52%', '~1p']);
   assert.equal(p.restricted(), false);
   assert.deepEqual(callsTo(p.api, 'tabs.query'), [[{ active: true, currentWindow: true }]]);
-  assert.deepEqual(callsTo(p.api, 'scripting.executeScript')[0], [{ files: ['purifier.js'] }]);
+  assert.deepEqual(callsTo(p.api, 'scripting.executeScript')[0], [{ files: ['docx.js', 'purifier.js'] }]);
   assert.deepEqual(callsTo(p.api, 'scripting.executeScript')[1], [{ args: ['getStatus', null, null] }]);
 });
 
