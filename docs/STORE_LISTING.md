@@ -1,6 +1,6 @@
 # CleanPrint — store listings (Edge Add-ons, Chrome Web Store, Firefox AMO)
 
-Copy re-read against the code at `v1.1.9` (2026-12-24). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests, the code and the release links in README and docs/ first (README's tag and download links name the packed version; nothing versioned under `releases/latest/download/`, #8). Rebuilds of the same `src/` are byte-identical from v1.1.10 on (fixed entry times and modes, #31), so a store package matches its tag by sha256; zips up to v1.1.9 differ only in entry times (compare by `unzip` + `diff -r`). `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium and reads back the A4 PDF it prints of a numbered tutorial with nested steps and code (#33).
+Copy re-read against the code at `v1.1.10` (2026-12-25). Package: `npm run pack` → `dist/cleanprint-studio-edge-chromium-v<version>.zip` (Chrome, Edge) and `dist/cleanprint-studio-firefox-amo-v<version>.zip` (AMO); `npm run pack` audits the manifests, the code and the release links in README and docs/ first (README's tag and download links name the packed version; nothing versioned under `releases/latest/download/`, #8). Rebuilds of the same `src/` are byte-identical from v1.1.10 on (fixed entry times and modes, #31), so a store package matches its tag by sha256; zips up to v1.1.9 differ only in entry times (compare by `unzip` + `diff -r`). `node tests/e2e-extension.mjs` loads the packed Chromium zip in muted headless Chromium and reads back the A4 PDF it prints of a numbered tutorial with nested steps and code (#33).
 
 ## Status
 
@@ -93,7 +93,7 @@ PRO（US$5.99，在 Gumroad 一次性购买终身密钥）
 ### Notes for certification / reviewers
 
 ```text
-CleanPrint v1.1.9 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
+CleanPrint v1.1.10 — unminified, dependency-free JavaScript, HTML and CSS; no remote code.
 
 Test steps
 1. Open any article or a ChatGPT / Claude / Gemini chat, click the CleanPrint toolbar icon, then "Purify Article / AI Chat". The page is replaced by a clean reader with a toolbar (Low-Ink, Images, font size, Print, Export .md, Export .docx, Exit Reader).
