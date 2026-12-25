@@ -3,7 +3,8 @@
  * Audit src/ for store rules, check the release links in README.md and docs/, and pack the store zips into dist/:
  *   cleanprint-studio-edge-chromium-v<version>.zip  (Chrome Web Store, Edge Add-ons; src/manifest.json)
  *   cleanprint-studio-firefox-amo-v<version>.zip    (Firefox AMO; manifest.firefox.json as manifest.json)
- * Tooling, not product code (D-018): no unit coverage.
+ * Rebuilds of the same src/ are byte-identical (#31); SOURCE_DATE_EPOCH sets the entry time, CLEANPRINT_PACK_DIST the output folder.
+ * Tooling, not product code (D-018): no unit coverage; tests/pack.test.mjs checks that rebuilds match.
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -13,7 +14,7 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = path.join(ROOT, 'src');
-const DIST = path.join(ROOT, 'dist');
+const DIST = process.env.CLEANPRINT_PACK_DIST ? path.resolve(process.env.CLEANPRINT_PACK_DIST) : path.join(ROOT, 'dist');
 const read = (file) => fs.readFileSync(file, 'utf8');
 const chromium = JSON.parse(read(path.join(SRC, 'manifest.json')));
 const firefox = JSON.parse(read(path.join(ROOT, 'manifest.firefox.json')));
@@ -124,9 +125,11 @@ if (problems.length) {
   process.exit(1);
 }
 
-// Zip with manifest.json at the root, files in a stable order.
+// Zip with manifest.json at the root, files in a stable order, and the same bytes on every rebuild (#31):
+// each entry gets one fixed time and mode, and zip runs in UTC because zip stores local times.
 fs.mkdirSync(DIST, { recursive: true });
 const rels = files.map((f) => path.relative(SRC, f)).filter((r) => r !== 'manifest.json').sort();
+const ENTRY_TIME = new Date(1000 * Number(process.env.SOURCE_DATE_EPOCH || Date.UTC(2026, 0, 1) / 1000));
 function pack(name, manifest) {
   const stage = fs.mkdtempSync(path.join(os.tmpdir(), 'cleanprint-pack-'));
   try {
@@ -135,9 +138,13 @@ function pack(name, manifest) {
       fs.copyFileSync(path.join(SRC, rel), path.join(stage, rel));
     }
     fs.writeFileSync(path.join(stage, 'manifest.json'), `${JSON.stringify(manifest, null, 2)}\n`);
+    for (const rel of ['manifest.json', ...rels]) {
+      fs.chmodSync(path.join(stage, rel), 0o644);
+      fs.utimesSync(path.join(stage, rel), ENTRY_TIME, ENTRY_TIME);
+    }
     const out = path.join(DIST, name);
     fs.rmSync(out, { force: true });
-    execFileSync('zip', ['-q', '-X', out, 'manifest.json', ...rels], { cwd: stage, stdio: 'inherit' });
+    execFileSync('zip', ['-q', '-X', out, 'manifest.json', ...rels], { cwd: stage, stdio: 'inherit', env: { ...process.env, TZ: 'UTC' } });
     console.log(`✅ ${path.relative(ROOT, out)} (${fs.statSync(out).size} bytes, ${rels.length + 1} files)`);
   } finally {
     fs.rmSync(stage, { recursive: true, force: true });
