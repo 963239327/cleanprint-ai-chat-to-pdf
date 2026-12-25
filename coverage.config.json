@@ -8,7 +8,7 @@
   "exclude": [
     {
       "glob": "src/vendor/**",
-      "why": "third-party code: the shared CraftLeaf monetization SDK and its config, copied verbatim into src/vendor by the PassiveIncomeStudio packager; the tests stub window.CraftLeafSDK instead"
+      "why": "third-party code: the shared CraftLeaf monetization SDK and its config, copied verbatim into src/vendor by the PassiveIncomeStudio packager; the UI tests stub window.CraftLeafSDK, and tests/monetization-sdk.test.mjs runs the real licence checks (valid, refunded, charged back, disputed, offline; #22); the tip, affiliate and analytics code belongs to the shared studio portal, and the extension's own code calls none of it"
     }
   ],
   "nodeArgs": [
