@@ -146,3 +146,45 @@ test('titled sections become Heading 1 with their turns and headings one level d
   assert.deepEqual(doc.text('Subtitle'), ['ChatGPT · chatgpt.com']);
   assert.doesNotMatch(doc.parts['word/_rels/document.xml.rels'], /hyperlink/);
 });
+
+test('buildDocx nests list levels and indents every block inside an item under its text (#32)', () => {
+  const { buildDocx } = loadDocx();
+  const item = (text, blocks) => ({ text, blocks });
+  const deep = (n) => (n ? [{ type: 'list', items: [item('L' + (10 - n), deep(n - 1))] }] : undefined);
+  const doc = readDocx(buildDocx({
+    title: 'Nested',
+    sections: [{
+      blocks: [{
+        type: 'list', ordered: true, items: [item('Step', [
+          { type: 'paragraph', text: 'Note' },
+          { type: 'quote', text: 'Quoted' },
+          { type: 'math', tex: 'x' },
+          { type: 'image', src: 'https://img.example/a.png', alt: 'Chart' },
+          { type: 'hr' },
+          { type: 'list', ordered: true, start: 7, items: [item('Sub')] },
+          ...deep(9),
+        ])],
+      }],
+    }],
+  }));
+  const ind = (p) => /<w:ind [^>]*\/>/.exec(p.xml)?.[0];
+  const ilvl = (p) => /<w:ilvl w:val="(\d)"\/>/.exec(p.xml)?.[1];
+  assert.deepEqual(doc.paragraphs.slice(1).map((p) => [p.style, p.text, ilvl(p), ind(p)]), [
+    ['ListParagraph', 'Step', '0', undefined],
+    ['Normal', 'Note', undefined, '<w:ind w:left="720"/>'],
+    ['Quote', 'Quoted', undefined, '<w:ind w:left="1080"/>'],
+    ['Code', '$$\nx\n$$', undefined, '<w:ind w:left="840" w:right="120"/>'],
+    ['Caption', '[Image: Chart] https://img.example/a.png', undefined, '<w:ind w:left="720"/>'],
+    ['Normal', '', undefined, '<w:ind w:left="720"/>'],
+    ['ListParagraph', 'Sub', '1', '<w:ind w:left="1440" w:hanging="360"/>'],
+    ...[1, 2, 3, 4, 5, 6, 7, 8, 8].map((lvl, i) => ['ListParagraph', 'L' + (i + 1), String(lvl), `<w:ind w:left="${720 * (lvl + 1)}" w:hanging="360"/>`]),
+  ]);
+  assert.match(doc.paragraphs[6].xml, /<w:pBdr>.*<\/w:pBdr><w:ind /, 'the rule keeps its border');
+  const numbering = doc.parts['word/numbering.xml'];
+  assert.match(numbering, /<w:num w:numId="2"><w:abstractNumId w:val="1"\/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"\/>/);
+  assert.match(numbering, /<w:num w:numId="3"><w:abstractNumId w:val="1"\/><w:lvlOverride w:ilvl="1"><w:startOverride w:val="7"\/>/);
+  assert.match(numbering, /<w:lvl w:ilvl="1"><w:start w:val="1"\/><w:numFmt w:val="decimal"\/><w:lvlText w:val="%2."\/>/);
+  assert.match(numbering, /<w:lvl w:ilvl="1"><w:start w:val="1"\/><w:numFmt w:val="bullet"\/><w:lvlText w:val="\u25E6"\/>/);
+  assert.match(numbering, /<w:lvl w:ilvl="3"><w:start w:val="1"\/><w:numFmt w:val="bullet"\/><w:lvlText w:val="\u2022"\/>/);
+  assert.match(numbering, /<w:lvl w:ilvl="8"><[^]*?<w:ind w:left="6480" w:hanging="360"\/>/);
+});

@@ -184,6 +184,7 @@ test('every block type a clip can hold is laid out', async () => {
     { type: 'table' },
     { type: 'quote', text: 'Quoted' },
     { type: 'list', ordered: true, items: [{ text: 'one' }, {}] },
+    { type: 'list', ordered: true, start: 4, items: [{ text: 'Run', blocks: [{ type: 'code', text: 'a\n  b' }, { type: 'list', items: [{ text: 'sub' }] }] }] },
     { type: 'list', items: [{ text: 'bullet' }] },
     { type: 'list' },
     { type: 'image', src: 'https://img.example/a.png', alt: 'Diagram' },
@@ -199,17 +200,21 @@ test('every block type a clip can hold is laid out', async () => {
   assert.deepEqual(texts('.b-qa .b-para', flow), ['Question?', 'Answer.']);
   assert.deepEqual([...flow.querySelectorAll('.b-heading')].map((h) => `${h.tagName}:${h.textContent}`), ['H2:Top', 'H3:Middle', 'H4:Deep', 'H2:No level']);
   assert.equal(flow.querySelectorAll('.b-para')[2].textContent, '', 'a paragraph without text stays empty');
-  assert.deepEqual(texts('.b-code-head', flow), ['sql', 'code']);
-  assert.deepEqual(texts('.b-code code', flow), ['SELECT 1;', 'plain']);
+  assert.deepEqual(texts('.b-code-head', flow), ['sql', 'code', 'code']);
+  assert.deepEqual(texts('.b-code code', flow), ['SELECT 1;', 'plain', 'a\n  b']);
   assert.deepEqual(texts('.b-math', flow), ['$$E = mc^2$$'], 'a formula shows its TeX source (#17)');
-  assert.deepEqual([...flow.querySelectorAll('.b-code')].map((n) => n.className), ['b-code b-keep', 'b-code b-keep']);
+  assert.deepEqual([...flow.querySelectorAll('.b-code')].map((n) => n.className), ['b-code b-keep', 'b-code b-keep', 'b-code b-keep']);
   const [table, emptyTable] = flow.querySelectorAll('.b-table');
   assert.deepEqual([...table.querySelectorAll('tr')].map((tr) => [...tr.children].map((c) => `${c.tagName}:${c.textContent}`)), [
     ['TH:A', 'TH:B'], ['TH:C'], ['TD:d'], [],
   ]);
   assert.equal(emptyTable.children.length, 0);
   assert.deepEqual(texts('.b-quote', flow), ['Quoted']);
-  assert.deepEqual([...flow.querySelectorAll('.b-list')].map((l) => `${l.tagName}:${[...l.children].map((li) => li.textContent).join('|')}`), ['OL:one|', 'UL:bullet', 'UL:']);
+  assert.deepEqual([...flow.querySelectorAll('.b-list')].map((l) => `${l.tagName}:${[...l.children].map((li) => li.textContent).join('|')}`), ['OL:one|', 'OL:Runcodea\n  bsub', 'UL:sub', 'UL:bullet', 'UL:']);
+  const steps = flow.querySelectorAll('.b-list')[1];
+  assert.equal(steps.getAttribute('start'), '4', 'an ordered list keeps its first number (#32)');
+  assert.deepEqual([...steps.children[0].children].map((n) => n.className), ['b-code b-keep', 'b-list']);
+  assert.equal(flow.querySelectorAll('.b-list')[0].getAttribute('start'), null);
   assert.deepEqual([...flow.querySelectorAll('.b-figure img')].map((i) => [i.getAttribute('src'), i.getAttribute('alt')]), [
     ['https://img.example/a.png', 'Diagram'], ['https://img.example/b.png', ''],
   ]);

@@ -54,3 +54,20 @@ export const MATH_CHAT = `
       </div>
     </div>
   </main>`;
+
+// A numbered tutorial whose steps hold a nested list and a code block, then the same code outside the list (#32).
+export const NESTED_LIST_CHAT = `
+  <main>
+    <div data-message-author-role="user"><div class="whitespace-pre-wrap">Show the steps.</div></div>
+    <div data-message-author-role="assistant">
+      <div class="markdown prose">
+        <ol start="4"><li>Prep:<ul><li>Open</li><li>Choose the folder</li></ul></li>
+<li><p>Run this script</p><pre><code class="language-python">if ready:
+    print(1)
+print(2)</code></pre></li><li>Finish</li></ol>
+        <p>Outside list:</p><pre><code class="language-python">if ready:
+    print(1)
+print(2)</code></pre>
+      </div>
+    </div>
+  </main>`;

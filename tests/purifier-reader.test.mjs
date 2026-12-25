@@ -3,7 +3,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPage, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
 import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
-import { ARTICLE, CHATGPT, MATH_CHAT } from './helpers/fixtures.mjs';
+import { ARTICLE, CHATGPT, MATH_CHAT, NESTED_LIST_CHAT } from './helpers/fixtures.mjs';
 import { readDocx } from './helpers/docx.mjs';
 
 const pages = [];
@@ -372,6 +372,61 @@ test('Export .docx downloads the chat as a Word file named after its title (#24)
   assert.deepEqual(doc.text('Normal'), ['How do I enable WAL mode in SQLite?', 'Run this once per database:', 'WAL lets readers continue while a writer appends.']);
   assert.deepEqual(tab.runTimers(), [1500]);
   assert.equal(tab.blobs.get(download.href).revoked, true);
+});
+
+test('steps keep their nested list and code in the reader, Markdown and Word, like the code outside the list (#32)', async () => {
+  const tab = openTab({ url: 'https://chatgpt.com/c/32', body: NESTED_LIST_CHAT, title: 'Steps' });
+  tab.studio.activate({}, false);
+  const answer = tab.overlay().querySelector('.cp-qa-assistant .cp-qa-body');
+  const steps = answer.querySelector(':scope > ol.cp-list');
+  assert.equal(steps.getAttribute('start'), '4');
+  assert.deepEqual([...steps.children].map((li) => li.firstChild.textContent), ['Prep:', 'Run this script', 'Finish']);
+  assert.deepEqual([...steps.children[0].querySelectorAll(':scope > ul.cp-list > li')].map((li) => li.textContent), ['Open', 'Choose the folder']);
+  const code = 'if ready:\n    print(1)\nprint(2)';
+  assert.equal(steps.children[1].querySelector(':scope > .cp-code-block code').textContent, code);
+  assert.deepEqual([...answer.querySelectorAll('.cp-code-block code')].map((c) => c.textContent), [code, code]);
+  assert.equal(answer.textContent.split('Choose the folder').length, 2, 'nested text appears once');
+
+  tab.button('Export .md').click();
+  tab.button('Export .docx').click();
+  const md = await tab.blobs.get(tab.downloads[0].href).blob.text();
+  assert.ok(md.endsWith([
+    '## Response #2 (ChatGPT)',
+    '',
+    '4. Prep:',
+    '   - Open',
+    '   - Choose the folder',
+    '5. Run this script',
+    '   ```python',
+    '   if ready:',
+    '       print(1)',
+    '   print(2)',
+    '   ```',
+    '6. Finish',
+    '',
+    'Outside list:',
+    '',
+    '```python',
+    code,
+    '```',
+    '',
+  ].join('\n')), md);
+
+  const doc = readDocx(new Uint8Array(await tab.blobs.get(tab.downloads[1].href).blob.arrayBuffer()));
+  const ilvl = (p) => /<w:ilvl w:val="(\d)"\/>/.exec(p.xml)?.[1];
+  assert.deepEqual(doc.paragraphs.slice(5).map((p) => [p.style, p.text, ilvl(p)]), [
+    ['ListParagraph', 'Prep:', '0'],
+    ['ListParagraph', 'Open', '1'],
+    ['ListParagraph', 'Choose the folder', '1'],
+    ['ListParagraph', 'Run this script', '0'],
+    ['Code', code, undefined],
+    ['ListParagraph', 'Finish', '0'],
+    ['Normal', 'Outside list:', undefined],
+    ['Code', code, undefined],
+  ]);
+  assert.match(doc.paragraphs[9].xml, /<w:ind w:left="840" w:right="120"\/>/, "the step's code sits under its text");
+  assert.doesNotMatch(doc.paragraphs[12].xml, /<w:ind /, 'the code outside the list keeps the Code style indent');
+  assert.match(doc.parts['word/numbering.xml'], /<w:lvlOverride w:ilvl="0"><w:startOverride w:val="4"\/><\/w:lvlOverride>/);
 });
 
 test('Export .docx keeps formulas as LaTeX and names untitled pages cleanprint-export', async () => {

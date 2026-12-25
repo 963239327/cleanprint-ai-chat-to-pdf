@@ -372,14 +372,83 @@ test('the domain drops www. and local files are labelled as local pages', () => 
   assert.equal(clipOf(openTab({ url: 'file:///Users/me/notes.html', body: ARTICLE })).clip.domain, 'local-page');
 });
 
+test('list items keep nested blocks in source order, with their own words and the list start (#32)', () => {
+  const T = (text) => ({ text, runs: [{ kind: 'text', text }] });
+  const blocks = blocksOf(`<article>
+    <ol start="0"><li>Setup <strong>first</strong>:<ul><li>a</li></ul>then <em>check</em><div>ok</div> <!-- note --></li>
+      <li><pre><code>only code</code></pre></li><li> <p></p> </li><li><p> </p><p>Lead</p><p>Second</p></li>
+      <li>Wrapped <x-card><pre><code>inside</code></pre></x-card></li><li><p><img src="pic.png" width="200" height="100"></p><p>After</p></li></ol>
+    <ol start="1"><li>One</li></ol><ol start="x"><li>Two</li></ol><ol start="-2"><li>Three</li></ol><ul start="5"><li>Dot</li></ul>
+  </article>`);
+  assert.deepEqual(blocks, [
+    {
+      type: 'list', ordered: true, start: 0, items: [
+        {
+          text: 'Setup first:', runs: [{ kind: 'text', text: 'Setup ' }, { kind: 'strong', text: 'first' }, { kind: 'text', text: ':' }],
+          blocks: [
+            { type: 'list', ordered: false, items: [T('a')] },
+            P('then check', [{ kind: 'text', text: 'then ' }, { kind: 'em', text: 'check' }]),
+            P('ok'),
+          ],
+        },
+        { text: '', runs: [], blocks: [{ type: 'code', lang: 'code', text: 'only code' }] },
+        { text: 'Lead', runs: [{ kind: 'text', text: 'Lead' }], blocks: [P('Second')] },
+        { text: 'Wrapped', runs: [{ kind: 'text', text: 'Wrapped ' }], blocks: [{ type: 'code', lang: 'code', text: 'inside' }] },
+        { text: '', runs: [], blocks: [{ type: 'image', src: 'https://blog.example/pic.png', alt: '' }, P('After')] },
+      ],
+    },
+    { type: 'list', ordered: true, items: [T('One')] },
+    { type: 'list', ordered: true, items: [T('Two')] },
+    { type: 'list', ordered: true, items: [T('Three')] },
+    { type: 'list', ordered: false, items: [T('Dot')] },
+  ]);
+});
+
+test("Markdown indents an item's blocks under its marker and keeps blank code lines empty (#32)", () => {
+  const { serializeParsedToMarkdown } = openTab().studio;
+  const md = serializeParsedToMarkdown({
+    title: 'T',
+    blocks: [{
+      type: 'list', ordered: true, start: 9, items: [
+        { text: '', blocks: [{ type: 'code', lang: 'sh', text: 'a\n\nb' }] },
+        { text: 'Sub', blocks: [{ type: 'list', ordered: true, start: 3, items: [{ text: 'c' }] }] },
+        { text: 'Para', blocks: [{ type: 'paragraph', text: 'more' }, { type: 'list', ordered: true, items: [{ text: 'd' }] }] },
+        { text: 'Tight', blocks: [{ type: 'list', ordered: true, items: [{ text: 'e' }] }] },
+        { text: 'Empty', blocks: [] },
+      ],
+    }],
+  });
+  assert.ok(md.endsWith([
+    '# T',
+    '',
+    '9. ```sh',
+    '   a',
+    '',
+    '   b',
+    '   ```',
+    '10. Sub',
+    '',
+    '    3. c',
+    '11. Para',
+    '',
+    '    more',
+    '',
+    '    1. d',
+    '12. Tight',
+    '    1. e',
+    '13. Empty',
+    '',
+  ].join('\n')), md);
+});
+
 test('word counts treat each CJK character as a word, and count lists and tables', () => {
   const { clip } = clipOf(openTab({ body: `<article>
     <p>打印网页 four latin words</p>
-    <ul><li>alpha beta</li><li>gamma</li></ul>
+    <ul><li>alpha beta</li><li>gamma<ol><li>delta epsilon</li></ol></li></ul>
     <table><tr><td>one two</td><td>three</td></tr></table>
     <hr>
   </article>` }));
-  assert.equal(clip.wordCount, 4 + 3 + 3 + 3);
+  assert.equal(clip.wordCount, 4 + 3 + 2 + 3 + 3, 'nested items count once (#32)');
 });
 
 test('formulas keep their TeX source in the text and the Markdown instead of garbled MathML (#17)', () => {

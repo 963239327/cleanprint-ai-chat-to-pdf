@@ -14,6 +14,9 @@
   // A4 with 2 cm margins: the text column is 11906 - 2 * 1134 twentieths of a point wide.
   var TEXT_WIDTH = 9638;
   var BULLET_NUM_ID = 1;
+  var LIST_INDENT = 720;
+  var MAX_LIST_LEVEL = 8;
+  var BULLETS = ['\u2022', '\u25E6', '\u25AA'];
 
   var CRC_TABLE = (function () {
     var table = new Uint32Array(256);
@@ -142,8 +145,16 @@
       '<w:tblGrid>' + grid + '</w:tblGrid>' + trs + '</w:tbl>' + para('Normal', '');
   }
 
+  // Left indent for a block inside list items: level 1 sits under a top-level item's text (#32).
+  function nestedIndent(level, extraLeft, right) {
+    if (!level) return '';
+    return '<w:ind w:left="' + (LIST_INDENT * level + extraLeft) + '"' + (right ? ' w:right="' + right + '"' : '') + '/>';
+  }
+
   // depth 0: a page (turn headings are Heading 1); depth 1: a binder clip under its own Heading 1.
-  function blocksXml(ctx, blocks, depth) {
+  // listLevel: how many list items the blocks sit inside (0 outside any list).
+  function blocksXml(ctx, blocks, depth, listLevel) {
+    var level = listLevel || 0;
     return (blocks || []).map(function (b) {
       if (b.type === 'qa-turn') {
         var label = (b.role === 'user' ? 'Prompt #' : 'Response #') + b.turnIndex + (b.speaker ? ' (' + b.speaker + ')' : '');
@@ -152,19 +163,22 @@
       if (b.type === 'heading') {
         return para('Heading' + Math.min(6, depth + Math.max(2, b.level || 2)), inlineXml(ctx, b.runs, b.text));
       }
-      if (b.type === 'paragraph') return para('Normal', inlineXml(ctx, b.runs, b.text));
-      if (b.type === 'quote') return para('Quote', inlineXml(ctx, b.runs, b.text));
-      if (b.type === 'math') return para('Code', textRun('$$\n' + b.tex + '\n$$', MONO));
-      if (b.type === 'code') return para('Code', textRun(b.text, MONO));
+      if (b.type === 'paragraph') return para('Normal', inlineXml(ctx, b.runs, b.text), nestedIndent(level, 0));
+      if (b.type === 'quote') return para('Quote', inlineXml(ctx, b.runs, b.text), nestedIndent(level, 360));
+      if (b.type === 'math') return para('Code', textRun('$$\n' + b.tex + '\n$$', MONO), nestedIndent(level, 120, 120));
+      if (b.type === 'code') return para('Code', textRun(b.text, MONO), nestedIndent(level, 120, 120));
       if (b.type === 'list') {
+        var ilvl = Math.min(level, MAX_LIST_LEVEL);
         var numId = BULLET_NUM_ID;
         if (b.ordered) {
-          ctx.orderedLists++;
-          numId = BULLET_NUM_ID + ctx.orderedLists;
+          ctx.orderedLists.push({ ilvl: ilvl, start: b.start === undefined ? 1 : b.start });
+          numId = BULLET_NUM_ID + ctx.orderedLists.length;
         }
+        var ind = ilvl ? '<w:ind w:left="' + LIST_INDENT * (ilvl + 1) + '" w:hanging="360"/>' : '';
         return (b.items || []).map(function (it) {
           return para('ListParagraph', inlineXml(ctx, it.runs, it.text),
-            '<w:numPr><w:ilvl w:val="0"/><w:numId w:val="' + numId + '"/></w:numPr>');
+            '<w:numPr><w:ilvl w:val="' + ilvl + '"/><w:numId w:val="' + numId + '"/></w:numPr>' + ind) +
+            blocksXml(ctx, it.blocks, depth, level + 1);
         }).join('');
       }
       if (b.type === 'table' && b.rows && b.rows.length) return tableXml(ctx, b.rows);
@@ -172,10 +186,11 @@
         // Images stay as their description and source link (data: URLs are dropped: they can be megabytes long).
         var src = /^data:/i.test(b.src) ? '' : b.src;
         return para('Caption', textRun('[Image' + (b.alt ? ': ' + b.alt : '') + ']' + (src ? ' ' : '')) +
-          (src ? hyperlink(ctx, src, src) : ''));
+          (src ? hyperlink(ctx, src, src) : ''), nestedIndent(level, 0));
       }
       if (b.type === 'hr') {
-        return para('Normal', '', '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="A6A6A6"/></w:pBdr>');
+        return para('Normal', '', '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="A6A6A6"/></w:pBdr>' +
+          nestedIndent(level, 0));
       }
       return '';
     }).join('');
@@ -219,19 +234,23 @@
   }
 
   function numberingXml(orderedLists) {
-    function abstractNum(id, fmt, text) {
-      return '<w:abstractNum w:abstractNumId="' + id + '"><w:multiLevelType w:val="singleLevel"/>' +
-        '<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="' + fmt + '"/><w:lvlText w:val="' + text + '"/>' +
-        '<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="720" w:hanging="360"/></w:pPr></w:lvl></w:abstractNum>';
+    function abstractNum(id, fmt, textAt) {
+      var lvls = '';
+      for (var l = 0; l <= MAX_LIST_LEVEL; l++) {
+        lvls += '<w:lvl w:ilvl="' + l + '"><w:start w:val="1"/><w:numFmt w:val="' + fmt + '"/><w:lvlText w:val="' + textAt(l) + '"/>' +
+          '<w:lvlJc w:val="left"/><w:pPr><w:ind w:left="' + LIST_INDENT * (l + 1) + '" w:hanging="360"/></w:pPr></w:lvl>';
+      }
+      return '<w:abstractNum w:abstractNumId="' + id + '"><w:multiLevelType w:val="multilevel"/>' + lvls + '</w:abstractNum>';
     }
     var nums = '<w:num w:numId="' + BULLET_NUM_ID + '"><w:abstractNumId w:val="0"/></w:num>';
-    // Each ordered list gets its own instance that restarts at 1.
-    for (var i = 1; i <= orderedLists; i++) {
-      nums += '<w:num w:numId="' + (BULLET_NUM_ID + i) + '"><w:abstractNumId w:val="1"/>' +
-        '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num>';
-    }
+    // Each ordered list gets its own instance that restarts at its first number on its own level.
+    orderedLists.forEach(function (list, i) {
+      nums += '<w:num w:numId="' + (BULLET_NUM_ID + i + 1) + '"><w:abstractNumId w:val="1"/>' +
+        '<w:lvlOverride w:ilvl="' + list.ilvl + '"><w:startOverride w:val="' + list.start + '"/></w:lvlOverride></w:num>';
+    });
     return XML_HEAD + '<w:numbering xmlns:w="' + W_NS + '">' +
-      abstractNum(0, 'bullet', '\u2022') + abstractNum(1, 'decimal', '%1.') + nums + '</w:numbering>';
+      abstractNum(0, 'bullet', function (l) { return BULLETS[l % BULLETS.length]; }) +
+      abstractNum(1, 'decimal', function (l) { return '%' + (l + 1) + '.'; }) + nums + '</w:numbering>';
   }
 
   function relsXml(rels) {
@@ -249,7 +268,7 @@
    */
   function buildDocx(doc) {
     var now = new Date();
-    var ctx = { links: [], orderedLists: 0 };
+    var ctx = { links: [], orderedLists: [] };
     var body = para('Title', textRun(doc.title)) +
       (doc.meta || []).map(function (line) { return para('Subtitle', textRun(line)); }).join('');
     doc.sections.forEach(function (section) {

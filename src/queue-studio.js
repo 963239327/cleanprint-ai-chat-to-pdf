@@ -314,8 +314,11 @@
         frag.appendChild(el('blockquote', { className: 'b-quote', textContent: b.text }));
       } else if (b.type === 'list') {
         var ul = el(b.ordered ? 'ol' : 'ul', { className: 'b-list' });
+        if (b.ordered && b.start !== undefined) ul.setAttribute('start', String(b.start));
         (b.items || []).forEach(function (it) {
-          ul.appendChild(el('li', { textContent: it.text || '' }));
+          var li = el('li', { textContent: it.text || '' });
+          if (it.blocks) li.appendChild(renderBlocks(it.blocks));
+          ul.appendChild(li);
         });
         frag.appendChild(ul);
       } else if (b.type === 'image' && b.src) {

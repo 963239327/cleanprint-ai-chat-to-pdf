@@ -380,8 +380,24 @@
 
   var BLOCK_DESCENDANTS = 'p, div, section, article, pre, table, ul, ol, blockquote, h1, h2, h3, h4, h5, h6, figure, hr';
 
+  function isBlockChild(ch) {
+    if (ch.nodeType !== 1) return false;
+    var ct = ch.tagName.toLowerCase();
+    if (/^(p|div|section|article|main|pre|table|ul|ol|blockquote|h[1-6]|figure|hr)$/.test(ct)) return true;
+    // Custom elements such as Gemini's <response-element><code-block> wrap code blocks and tables: walk into them.
+    return ct.indexOf('-') !== -1 && Boolean(ch.querySelector(BLOCK_DESCENDANTS));
+  }
+
+  // A detached <span> holding copies of some inline nodes, so text and run helpers can read them as one element.
+  function inlineWrapper(owner, nodes) {
+    var span = owner.ownerDocument.createElement('span');
+    nodes.forEach(function (n) { span.appendChild(n.cloneNode(true)); });
+    return span;
+  }
+
   function extractBlocksFromContainer(container) {
     var blocks = [];
+    var leafMinLength = 28;
     if (!container) return blocks;
 
     function walk(node) {
@@ -436,14 +452,15 @@
       if (tag === 'ul' || tag === 'ol') {
         var items = [];
         Array.prototype.forEach.call(node.children, function (li) {
-          if (!li || li.tagName.toLowerCase() !== 'li') return;
-          var liCloneText = blockText(li, false);
-          if (liCloneText) {
-            items.push({ text: liCloneText, runs: extractInlineRuns(li) });
-          }
+          if (li.tagName.toLowerCase() !== 'li') return;
+          var item = extractListItem(li);
+          if (item) items.push(item);
         });
         if (items.length) {
-          blocks.push({ type: 'list', ordered: tag === 'ol', items: items });
+          var list = { type: 'list', ordered: tag === 'ol', items: items };
+          var start = tag === 'ol' ? parseInt(node.getAttribute('start'), 10) : NaN;
+          if (start >= 0 && start !== 1) list.start = start;
+          blocks.push(list);
         }
         return;
       }
@@ -478,17 +495,7 @@
         return;
       }
 
-      var hasBlockChildren = false;
-      Array.prototype.forEach.call(node.children, function (ch) {
-        /* node:coverage ignore next */ // defensive: node.children only holds elements, which have a tag name
-        var ct = ch.tagName ? ch.tagName.toLowerCase() : '';
-        if (/^(p|div|section|article|main|pre|table|ul|ol|blockquote|h[1-6]|figure|hr)$/.test(ct)) {
-          hasBlockChildren = true;
-        } else if (ct.indexOf('-') !== -1 && ch.querySelector(BLOCK_DESCENDANTS)) {
-          // Custom elements such as Gemini's <response-element><code-block> wrap code blocks and tables: walk into them.
-          hasBlockChildren = true;
-        }
-      });
+      var hasBlockChildren = Array.prototype.some.call(node.children, isBlockChild);
 
       if (hasBlockChildren) {
         Array.prototype.forEach.call(node.children, function (ch) {
@@ -497,10 +504,60 @@
       } else {
         if ((tag === 'figure' || tag === 'picture') && walkFigureImages(node)) return;
         var leafText = blockText(node, true);
-        if (leafText.length >= 28 || (leafText && hasMath(node))) {
+        if (leafText.length >= leafMinLength || (leafText && hasMath(node))) {
           blocks.push({ type: 'paragraph', text: leafText, runs: extractInlineRuns(node) });
         }
       }
+    }
+
+    // A list item keeps its own words as text/runs; nested lists, code and paragraphs become item.blocks in source order (#32).
+    function extractListItem(li) {
+      var nodes = Array.prototype.slice.call(li.childNodes);
+      var split = 0;
+      while (split < nodes.length && !isBlockChild(nodes[split])) split++;
+      if (split === nodes.length) {
+        var text = blockText(li, false);
+        return text ? { text: text, runs: extractInlineRuns(li) } : null;
+      }
+      var lead = inlineWrapper(li, nodes.slice(0, split));
+      var rest = nodes.slice(split);
+      if (!blockText(lead, false)) {
+        // A loose item's first paragraph (<li><p>Step</p><pre>…) is the item's own text; empty ones before it are skipped.
+        var k = 0;
+        while (k < rest.length && !(rest[k].textContent || '').trim() && (rest[k].nodeType === 3 ||
+          (rest[k].tagName.toLowerCase() === 'p' && !rest[k].querySelector('img')))) k++;
+        if (k < rest.length && rest[k].nodeType === 1 && rest[k].tagName.toLowerCase() === 'p' && blockText(rest[k], false)) {
+          lead = rest[k];
+          rest = rest.slice(k + 1);
+        }
+      }
+      var outer = blocks;
+      var outerMin = leafMinLength;
+      blocks = [];
+      leafMinLength = 1;
+      var pending = [];
+      function flushInline() {
+        if (!pending.length) return;
+        var wrap = inlineWrapper(li, pending);
+        var pText = blockText(wrap, true);
+        if (pText) blocks.push({ type: 'paragraph', text: pText, runs: extractInlineRuns(wrap) });
+        pending = [];
+      }
+      rest.forEach(function (child) {
+        if (isBlockChild(child)) {
+          flushInline();
+          walk(child);
+        } else {
+          pending.push(child);
+        }
+      });
+      flushInline();
+      var childBlocks = blocks;
+      blocks = outer;
+      leafMinLength = outerMin;
+      var item = { text: blockText(lead, false), runs: extractInlineRuns(lead) };
+      if (childBlocks.length) item.blocks = childBlocks;
+      return item.text || item.blocks ? item : null;
     }
 
     // <figure> and <picture> wrap their <img>: keep the images, captioned by the <figcaption> when there is one.
@@ -674,6 +731,7 @@
       var sample = b.text || '';
       if (b.type === 'list' && b.items) {
         sample = b.items.map(function (it) { return it.text; }).join(' ');
+        b.items.forEach(function (it) { total += countWordsInBlocks(it.blocks || []); });
       } else if (b.type === 'table' && b.rows) {
         sample = b.rows.map(function (r) { return r.cells.join(' '); }).join(' ');
       }
@@ -905,10 +963,12 @@
 
       if (b.type === 'list') {
         var listEl = el(b.ordered ? 'ol' : 'ul', { className: 'cp-list' });
+        if (b.ordered && b.start !== undefined) listEl.setAttribute('start', String(b.start));
         /* node:coverage ignore next */ // defensive: extracted lists always have items
         (b.items || []).forEach(function (item) {
           var li = document.createElement('li');
           renderRunsInto(li, item.runs, item.text);
+          if (item.blocks) li.appendChild(renderBlockList(item.blocks));
           listEl.appendChild(li);
         });
         frag.appendChild(listEl);
@@ -1022,6 +1082,7 @@
       '#cleanprint-studio-root .cp-para { margin: 0 0 0.9em; color: #1e293b; }',
       '#cleanprint-studio-root .cp-list { margin: 0 0 1em 1.35em; padding: 0; }',
       '#cleanprint-studio-root .cp-list li { margin-bottom: 0.35em; }',
+      '#cleanprint-studio-root .cp-list li > .cp-list { margin: 0.35em 0 0 1.35em; }',
       '#cleanprint-studio-root .cp-inline-code {',
       '  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.88em;',
       '  background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 4px; padding: 1px 5px; color: #0f172a;',
@@ -1292,8 +1353,10 @@
       } else if (b.type === 'quote') {
         out.push('> ' + String(b.text || '').replace(/\n/g, '\n> '));
       } else if (b.type === 'list') {
+        var first = b.start === undefined ? 1 : b.start;
         var lines = (b.items || []).map(function (it, idx) {
-          return (b.ordered ? (idx + 1) + '. ' : '- ') + it.text;
+          var marker = b.ordered ? (first + idx) + '. ' : '- ';
+          return marker + listItemMarkdown(it, marker.length);
         });
         out.push(lines.join('\n'));
       } else if (b.type === 'table' && b.rows && b.rows.length) {
@@ -1311,6 +1374,20 @@
       }
     });
     return out.join('\n\n');
+  }
+
+  // An item's text, then its child blocks indented under the marker so Markdown keeps them inside the item.
+  function listItemMarkdown(it, width) {
+    var body = it.text || '';
+    if (it.blocks && it.blocks.length) {
+      var child = blocksToMarkdown(it.blocks);
+      var tight = it.blocks[0].type === 'code' || (it.blocks[0].type === 'list' && (!it.blocks[0].ordered || it.blocks[0].start === undefined));
+      body = body ? body + (tight ? '\n' : '\n\n') + child : child;
+    }
+    var pad = new Array(width + 1).join(' ');
+    return body.split('\n').map(function (line, i) {
+      return i === 0 || !line ? line : pad + line;
+    }).join('\n');
   }
 
   function generatorName() {
