@@ -4,6 +4,10 @@
  * muted headless Chromium and checks the service worker, popup, options and Queue Studio pages, plus the reader on a
  * local Gemini-style chat page, the welcome tab of a first install (exactly one) and the popup's practice-chat
  * offer on an extension store (#20) and the reader's Export .docx download (#24). Fails on any page error or any request that leaves the extension or the local page.
+ * Print (#33): the #32 tutorial (tests/helpers/fixtures.mjs) goes through the popup's print path (triggerPrint, with
+ * window.print recorded instead of opening a dialog), Chromium prints it to an A4 PDF, and tests/helpers/pdf.mjs reads
+ * the saved file back: numbers 4-6, the nested steps once and in order, both three-line code samples with their line
+ * breaks and indentation, the first inside step 5. The build before #32 (78e53f7) fails here with its flattened print.
  * Tooling, not product code (D-018). Run: `npm run pack && node tests/e2e-extension.mjs`
  */
 import assert from 'node:assert/strict';
@@ -15,6 +19,8 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { readDocx } from './helpers/docx.mjs';
+import { NESTED_LIST_CHAT } from './helpers/fixtures.mjs';
+import { readPdf } from './helpers/pdf.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -38,7 +44,8 @@ const CHAT = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>
 <response-element><code-block><div class="code-block"><div class="code-block-decoration"><span>SQL</span></div>
 <pre><code>PRAGMA journal_mode = WAL;</code></pre></div></code-block></response-element>
 </div></message-content></response-container></model-response></body></html>`;
-const server = http.createServer((_req, res) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(CHAT); });
+const STEPS = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Steps</title></head><body>${NESTED_LIST_CHAT}</body></html>`;
+const server = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(req.url === '/c/32' ? STEPS : CHAT); });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const local = `http://127.0.0.1:${server.address().port}`;
 const PRACTICE_URL = 'https://963239327.github.io/craftleaf-studio/extensions/cleanprint/practice/';
@@ -149,14 +156,55 @@ try {
   }
   await chat.close();
 
+  const steps = await open(`${local}/c/32`);
+  for (const file of ['docx.js', 'purifier.js']) await steps.evaluate(fs.readFileSync(path.join(extDir, file), 'utf8') + '\n;0');
+  await steps.evaluate(() => { window.__printCalls = 0; window.print = () => { window.__printCalls += 1; }; });
+  await steps.evaluate(() => window.__CleanPrintStudio.triggerPrint({}, false));
+  await steps.waitForFunction(() => window.__printCalls === 1, null, { timeout: 5000 });
+  const pdfPath = path.join(work, 'steps.pdf');
+  await steps.pdf({ path: pdfPath, format: 'A4' });
+  await steps.close();
+  const printed = checkPrintedSteps(fs.readFileSync(pdfPath));
+
   // No restart check: Chromium reinstalls a --load-extension build on every launch (reason "install"), and
   // chrome.runtime.reload() blocks it; tests/background.test.mjs covers that only "install" opens the tab.
 
   assert.deepEqual(errors, [], 'no page errors');
   assert.deepEqual(outside, [], 'no request leaves the extension or the local page');
-  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio, the Gemini reader and its .docx export work; 0 errors, 0 outside requests`);
+  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio, the Gemini reader and its .docx export work; the #32 steps print to an A4 PDF that reads back ${printed}; 0 errors, 0 outside requests`);
 } finally {
   await context?.close();
   server.close();
   fs.rmSync(work, { recursive: true, force: true });
+}
+
+/** Reads the printed #32 tutorial back from the PDF file; throws with the extracted lines when anything is off. */
+function checkPrintedSteps(bytes) {
+  const pdf = readPdf(bytes);
+  const lines = pdf.lines().map((l) => ({ ...l, text: l.text.replace(/^[•◦▪■●○]\s*/, '') }));
+  const dump = `\n${lines.map((l) => `p${l.page} x=${l.x.toFixed(1)} y=${l.y.toFixed(1)} ${JSON.stringify(l.text)}`).join('\n')}`;
+  assert.ok(pdf.pages.length > 0 && lines.length > 0, 'PDF text extraction ran and found text');
+  for (const p of pdf.pages) assert.ok(Math.abs(p.width - 595.3) < 2 && Math.abs(p.height - 841.9) < 2, `A4 page, got ${p.width}x${p.height}`);
+  const from = lines.findIndex((l) => /^4\.\s/.test(l.text));
+  assert.ok(from >= 0, `the list starts at 4${dump}`);
+  const body = lines.slice(from);
+  const want = ['4. Prep:', 'Open', 'Choose the folder', '5. Run this script', 'PYTHON', 'if ready:', 'print(1)', 'print(2)', '6. Finish',
+    'Outside list:', 'PYTHON', 'if ready:', 'print(1)', 'print(2)'];
+  assert.deepEqual(body.map((l) => l.text), want, `printed steps in order, each once${dump}`);
+  const at = (i) => body[i];
+  const [step4, open, choose, step5, step6] = [0, 1, 2, 3, 8].map(at);
+  const near = (a, b, tol = 0.5) => Math.abs(a - b) <= tol;
+  assert.ok(near(step4.x, step5.x, 1) && near(step5.x, step6.x, 1), `numbers 4-6 line up${dump}`);
+  assert.ok(open.x > step4.x + 10 && near(open.x, choose.x), `the nested list is indented under step 4${dump}`);
+  const code = (i) => {
+    const [a, b, c] = [i, i + 1, i + 2].map(at);
+    const charWidth = a.width / 'if ready:'.length;
+    assert.ok(near(a.x, c.x) && near(b.x - a.x, 4 * charWidth, charWidth / 2), `code keeps its line breaks and 4-space indent${dump}`);
+    assert.ok(a.y < b.y && b.y < c.y, `three code lines top to bottom${dump}`);
+    return a.x;
+  };
+  const inside = code(5);
+  const outside = code(11);
+  assert.ok(inside > outside + 10 && inside > step5.x, `the first sample sits inside step 5, the second outside the list${dump}`);
+  return `${body.length} lines on ${pdf.pages.length} page(s), code indented ${(inside - outside).toFixed(1)} pt inside the step`;
 }
