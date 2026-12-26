@@ -168,6 +168,42 @@ body {
   display: none !important;
 }
 
+.rate-ask {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: var(--emerald-bg);
+  border-radius: 9px;
+  padding: 6px 6px 6px 10px;
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.rate-ask a {
+  color: var(--emerald);
+  font-weight: 700;
+}
+
+.rate-dismiss {
+  appearance: none;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--muted);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.rate-dismiss:hover,
+.rate-dismiss:focus-visible {
+  background: var(--surface);
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);

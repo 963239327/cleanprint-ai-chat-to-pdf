@@ -542,3 +542,51 @@ test('injecting the purifier twice keeps the first copy; an older copy is replac
   const old = openTab({ beforeLoad: (page) => { page.window.__CleanPrintStudio = { version: '1.0.0' }; } });
   assert.equal(old.window.__CleanPrintStudio.version, '1.1.0');
 });
+
+test('every finished print and export is counted for the rating ask, whatever storage does (#35)', async () => {
+  const EXPORTS = 'cleanprint_exports_v1';
+  const exportAll = async (tab) => {
+    tab.studio.activate({}, false);
+    for (const label of ['Print', 'Export .md', 'Export .docx']) {
+      tab.button(label).click();
+      await flush();
+    }
+    tab.studio.triggerPrint({}, false);
+    tab.runTimers();
+    await flush();
+    assert.deepEqual(tab.printed, ['print', 'print'], 'the exports themselves always happen');
+    assert.equal(tab.downloads.length, 2);
+  };
+
+  for (const style of ['callback', 'promise']) {
+    const api = createExtensionApi({ storage: { [EXPORTS]: 2 }, style });
+    await exportAll(openTab({ chrome: api }));
+    assert.equal(api.data[EXPORTS], 6, style);
+  }
+  const corrupt = createExtensionApi({ storage: { [EXPORTS]: 'many' } });
+  const tab = openTab({ chrome: corrupt });
+  tab.studio.activate({}, false);
+  tab.button('Print').click();
+  await flush();
+  assert.equal(corrupt.data[EXPORTS], 1, 'a corrupted count starts again');
+
+  // Read twice (callback and promise) but written once; failed or refused writes stay quiet.
+  const sets = [];
+  const both = { runtime: { id: 'x' }, storage: { local: {
+    get: (keys, callback) => { callback({ [EXPORTS]: 4 }); return Promise.resolve({ [EXPORTS]: 4 }); },
+    set: (patch) => { sets.push(patch); return Promise.reject(new Error('quota')); },
+  } } };
+  const twice = openTab({ chrome: both });
+  twice.studio.activate({}, false);
+  twice.button('Print').click();
+  await flush();
+  assert.deepEqual(sets.map(plain), [{ [EXPORTS]: 5 }]);
+
+  for (const [read, write] of [['throw', 'callback'], ['reject', 'callback'], ['callback', 'throw']]) {
+    const api = createExtensionApi({ style: read });
+    api.storage.local.writeStyle = write;
+    await exportAll(openTab({ chrome: api }));
+    assert.equal(api.data[EXPORTS], undefined, `${read}/${write}`);
+  }
+  await exportAll(openTab());
+});

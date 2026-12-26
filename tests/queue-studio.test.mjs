@@ -508,3 +508,21 @@ test('chat turns may break across pages; only the role label stays with the firs
   assert.doesNotMatch(rule('.b-qa'), /break-inside/);
   assert.match(rule('.b-qa-role'), /break-after: avoid;/);
 });
+
+test('combined prints and Word exports count toward the rating ask; gated clicks do not (#35)', async () => {
+  const EXPORTS = 'cleanprint_exports_v1';
+  const locked = await openStudio({ storage: { [QUEUE]: [clip(1)] } });
+  await locked.click('btnPrintCombined');
+  await locked.click('btnDocxCombined');
+  assert.equal(locked.api.data[EXPORTS], undefined);
+
+  const ready = await openStudio({ sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: [clip(1)], [EXPORTS]: 1 } });
+  await ready.click('btnPrintCombined');
+  assert.equal(ready.api.data[EXPORTS], 2);
+  await ready.click('btnDocxCombined');
+  assert.equal(ready.api.data[EXPORTS], 3);
+
+  const fresh = await openStudio({ sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: [clip(1)] } });
+  await fresh.click('btnPrintCombined');
+  assert.equal(fresh.api.data[EXPORTS], 1);
+});

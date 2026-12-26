@@ -13,6 +13,11 @@
   var QUEUE_KEY = 'cleanprint_queue_v1';
   var LICENSE_KEY = 'cleanprint_license_v1';
   var LANG_KEY = 'cleanprint_lang_v1';
+  var EXPORTS_KEY = 'cleanprint_exports_v1';
+  var RATING_KEY = 'cleanprint_rating_v1';
+  var RATE_AFTER_EXPORTS = 3;
+  var AMO_REVIEWS_URL = 'https://addons.mozilla.org/firefox/addon/cleanprint-ai-chat-to-pdf/reviews/';
+  var EDGE_STORE_URL = 'https://microsoftedge.microsoft.com/addons/detail/niahhcohdbfbndndfabaffkojngfldag';
 
   var I18N = {
     en: {
@@ -61,7 +66,9 @@
       statusIdle: '100% Local · Zero Tracking',
       statusAiChat: ' · AI Q&A Ready',
       statusLocal: ' · Local Mode',
-      clipFailed: 'Could not extract readable blocks from this tab.'
+      clipFailed: 'Could not extract readable blocks from this tab.',
+      rateAsk: 'Enjoying CleanPrint? Rate it in the store →',
+      rateDismiss: 'Dismiss'
     },
     zh: {
       clutterRemoved: '移除广告杂项',
@@ -109,7 +116,9 @@
       statusIdle: '100% 本地处理 · 零跟踪',
       statusAiChat: ' · AI 问答已就绪',
       statusLocal: ' · 本地模式',
-      clipFailed: '无法从此标签页提取可读内容。'
+      clipFailed: '无法从此标签页提取可读内容。',
+      rateAsk: '觉得 CleanPrint 好用？去商店给个评分 →',
+      rateDismiss: '关闭提示'
     }
   };
 
@@ -397,11 +406,43 @@
     }
   }
 
+  // The store of the running browser, or null where CleanPrint has no public listing (Chrome is unpublished, #21).
+  function ratingStoreUrl() {
+    if (api.runtime.getURL('').indexOf('moz-extension:') === 0) return AMO_REVIEWS_URL;
+    if (/\bEdg\//.test(navigator.userAgent || '')) return EDGE_STORE_URL;
+    return null;
+  }
+
+  // One rating ask after the third export (#35): shown in a single popup opening, never again after that.
+  function maybeAskForRating(stored) {
+    if (!api || stored[RATING_KEY] || (Number(stored[EXPORTS_KEY]) || 0) < RATE_AFTER_EXPORTS) return;
+    var url = ratingStoreUrl();
+    if (!url) return;
+    var record = function (value) {
+      var patch = {};
+      patch[RATING_KEY] = value;
+      storageSet(patch);
+    };
+    var box = document.getElementById('rateAsk');
+    var link = document.getElementById('lnkRate');
+    link.href = url;
+    box.classList.remove('hidden');
+    record('shown');
+    link.addEventListener('click', function () {
+      record('clicked');
+      box.classList.add('hidden');
+    });
+    document.getElementById('btnRateDismiss').addEventListener('click', function () {
+      record('dismissed');
+      box.classList.add('hidden');
+    });
+  }
+
   function initPopup() {
     var sdkUnlocked = Boolean(root.CraftLeafSDK && root.CraftLeafSDK.isUnlocked('cleanPrintPro', 'CLEANPRO'));
 
     Promise.all([
-      storageGet([SETTINGS_KEY, QUEUE_KEY, LICENSE_KEY, LANG_KEY]),
+      storageGet([SETTINGS_KEY, QUEUE_KEY, LICENSE_KEY, LANG_KEY, EXPORTS_KEY, RATING_KEY]),
       queryActiveTab()
     ]).then(function (arr) {
       /* node:coverage ignore next */ // defensive: storageGet always resolves an object
@@ -445,6 +486,7 @@
       document.getElementById('fontSizeVal').textContent = (uiState.settings.fontSize || 12) + 'pt';
       syncProControls();
       syncProVisualState();
+      maybeAskForRating(stored);
 
       if (tab && tab.id && root.CleanPrintPages.isScriptableUrl(tab.url || '')) {
         uiState.activeTabId = tab.id;

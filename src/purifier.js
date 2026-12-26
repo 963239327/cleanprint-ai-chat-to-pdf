@@ -15,6 +15,7 @@
     : (typeof chrome !== 'undefined' && chrome && chrome.runtime ? chrome : null);
 
   var SHORT_CODE_LINES = 20;
+  var EXPORTS_KEY = 'cleanprint_exports_v1';
 
   var DEFAULT_SETTINGS = {
     lowInk: true,
@@ -1284,6 +1285,7 @@
       textContent: tr('exportMd'),
       onClick: function () {
         exportMarkdownFile(parsed);
+        countExport();
         clipFeedback.textContent = tr('savedMd');
       }
     });
@@ -1295,6 +1297,7 @@
       textContent: tr('exportDocx'),
       onClick: function () {
         exportDocxFile(parsed);
+        countExport();
         clipFeedback.textContent = tr('savedDocx');
       }
     });
@@ -1306,6 +1309,7 @@
       textContent: tr('print'),
       onClick: function () {
         root.print();
+        countExport();
       }
     });
 
@@ -1430,6 +1434,27 @@
     a.click();
     document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 1500);
+  }
+
+  // Counts finished exports for the popup's one-time rating ask (#35), after the file or print dialog, never in its way.
+  function countExport() {
+    var local = api && api.storage && api.storage.local;
+    if (!local) return;
+    var done = false;
+    function bump(res) {
+      if (done) return;
+      done = true;
+      var patch = {};
+      patch[EXPORTS_KEY] = (Number(res && res[EXPORTS_KEY]) || 0) + 1;
+      try {
+        var saved = local.set(patch, function () {});
+        if (saved && typeof saved.then === 'function') saved.then(null, function () {});
+      } catch (_e) { /* storage unavailable: the export itself already happened */ }
+    }
+    try {
+      var read = local.get([EXPORTS_KEY], bump);
+      if (read && typeof read.then === 'function') read.then(bump, function () {});
+    } catch (_e) { /* storage unavailable */ }
   }
 
   function exportMarkdownFile(parsed) {
@@ -1562,6 +1587,7 @@
     }
     setTimeout(function () {
       root.print();
+      countExport();
     }, 90);
     return getStatus();
   }

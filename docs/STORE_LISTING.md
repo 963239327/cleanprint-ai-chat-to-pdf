@@ -14,8 +14,8 @@ Link a store from the README only once its listing answers HTTP 200, and drop th
 
 ## Listing
 
-- **Title (≤ 75, = `manifest.name`):** `CleanPrint: Save ChatGPT to PDF & Markdown` (42)
-- **Summary (≤ 132, = `manifest.description`):** `Print or save web articles and AI chats as clean vector PDFs or Markdown. Strips clutter, saves ink. 100% local, zero tracking.` (127)
+- **Title (≤ 75, = `manifest.name`):** `CleanPrint: ChatGPT to PDF, Word & Markdown` (43)
+- **Summary (≤ 132, = `manifest.description`):** `Print or save web articles and AI chats as clean vector PDF, Word or Markdown. Strips clutter, saves ink. 100% local, zero tracking.` (132)
 - **One AI product name in the whole text, in the title** (#9): store search matches names, and on AMO every listing in the top results for "chatgpt to pdf" and "save chatgpt" names ChatGPT in its title (2026-12-09), while the old title `CleanPrint & AI-Chat to PDF Studio` ranked nowhere in the top 50. The summary and the description stay brand-free; `npm run pack` fails on a second AI product name or on a title or summary that differs from the manifests.
 - **No lists of sites or brands** in the summary or the description: the Chrome Web Store rejected 1.1.2 for keyword spam (Yellow Argon) over the list of six AI chat sites. Say "AI chats" or "AI chat sites"; a single brand only inside a real sentence.
 - **Category:** Productivity (Edge: Productivity; Chrome: Productivity → Tools); AMO: Download Management, Feeds, News & Blogging, Appearance with tags `chat`, `download` (#27, as PrintFriendly; set by `PATCH /api/v5/addons/addon/cleanprint-ai-chat-to-pdf/` with `categories.firefox` slugs `download-management`, `feeds-news-blogging`, `appearance`)
@@ -56,8 +56,8 @@ PRIVACY
 
 AMO's `zh-CN` translation of the listing (#26), set by `PATCH /api/v5/addons/addon/cleanprint-ai-chat-to-pdf/` with `{name|summary|description: {"zh-CN": …}}`; the package has no `_locales`, so an upload never changes it. The same rules apply: one AI product, in the name (DeepSeek, the AI site Chinese users search for most), no site lists, and the Pro price as the US$ Gumroad price the popup shows (#13), never CNY. `npm run pack` checks the name (≤ 50, AMO), the summary (≤ 132) and the brand count.
 
-- **Name (≤ 50):** `CleanPrint：DeepSeek 对话导出 PDF 和 Markdown`
-- **Summary (≤ 132):** `把 AI 对话和网页文章存成干净的矢量 PDF 或 Markdown：去掉广告和侧栏，长代码自动换行，省墨打印。全部在本地处理，不追踪。`
+- **Name (≤ 50):** `CleanPrint：DeepSeek 对话导出 PDF、Word 和 Markdown`
+- **Summary (≤ 132):** `把 AI 对话和网页文章存成干净的矢量 PDF、Word 或 Markdown：去掉广告和侧栏，长代码自动换行，省墨打印。全部在本地处理，不追踪。`
 
 ### Description (zh-CN)
 

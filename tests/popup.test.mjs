@@ -743,3 +743,53 @@ test('evaluated without a page (no window or document) the popup does nothing; t
   assert.equal(realm.CleanPrintPages.isScriptableUrl('https://a.example/'), true);
   assert.deepEqual(api.calls, []);
 });
+
+test('one rating ask after the third export, for the store of the running browser only (#35)', async () => {
+  const EXPORTS = 'cleanprint_exports_v1';
+  const RATING = 'cleanprint_rating_v1';
+  const firefox = ({ api }) => { api.runtime.getURL = (path) => `moz-extension://cleanprint-test/${path}`; };
+  const edge = ({ popup }) => Object.defineProperty(popup.window, 'navigator', {
+    value: { language: 'en-US', userAgent: 'Mozilla/5.0 (Windows NT 10.0) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0' }, configurable: true,
+  });
+  const shown = (p) => !p.$('rateAsk').classList.contains('hidden');
+  const follow = (p) => {
+    const ev = new p.popup.window.MouseEvent('click', { bubbles: true, cancelable: true });
+    p.$('lnkRate').addEventListener('click', (e) => e.preventDefault());
+    p.$('lnkRate').dispatchEvent(ev);
+  };
+
+  const early = await openPopup({ storage: { [EXPORTS]: 2 }, beforeLoad: firefox });
+  assert.equal(shown(early), false);
+  assert.equal(early.api.data[RATING], undefined);
+
+  const ff = await openPopup({ apiName: 'browser', style: 'promise', storage: { [EXPORTS]: 3 }, beforeLoad: firefox });
+  assert.equal(shown(ff), true);
+  assert.equal(ff.$('lnkRate').href, 'https://addons.mozilla.org/firefox/addon/cleanprint-ai-chat-to-pdf/reviews/');
+  assert.equal(ff.text('lnkRate'), 'Enjoying CleanPrint? Rate it in the store →');
+  assert.equal(accessibleName(ff.$('btnRateDismiss')), 'Dismiss');
+  assert.equal(ff.api.data[RATING], 'shown', 'counted as shown at once: it never returns');
+  follow(ff);
+  await flush();
+  assert.equal(ff.api.data[RATING], 'clicked');
+  assert.equal(shown(ff), false);
+
+  const again = await openPopup({ storage: { [EXPORTS]: 9, [RATING]: 'shown' }, beforeLoad: firefox });
+  assert.equal(shown(again), false);
+
+  const ms = await openPopup({ storage: { [EXPORTS]: 4 }, beforeLoad: edge });
+  assert.equal(ms.$('lnkRate').href, 'https://microsoftedge.microsoft.com/addons/detail/niahhcohdbfbndndfabaffkojngfldag');
+  await ms.click('btnRateDismiss');
+  assert.equal(ms.api.data[RATING], 'dismissed');
+  assert.equal(shown(ms), false);
+
+  for (const opts of [{}, { language: 'en-US' }]) {
+    const chrome = await openPopup({ storage: { [EXPORTS]: 12 }, ...opts });
+    assert.equal(shown(chrome), false, 'no public Chrome listing: no ask');
+    assert.equal(chrome.api.data[RATING], undefined);
+  }
+
+  const zh = await openPopup({ language: 'zh-CN', storage: { [EXPORTS]: 3 }, beforeLoad: firefox });
+  assert.equal(zh.text('lnkRate'), '觉得 CleanPrint 好用？去商店给个评分 →');
+  assert.equal(accessibleName(zh.$('btnRateDismiss')), '关闭提示');
+  assert.deepEqual(unnamedControls(zh.popup.document), []);
+});

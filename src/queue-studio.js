@@ -11,6 +11,7 @@
 
   var QUEUE_KEY = 'cleanprint_queue_v1';
   var LICENSE_KEY = 'cleanprint_license_v1';
+  var EXPORTS_KEY = 'cleanprint_exports_v1';
 
   var studioState = {
     isPro: false,
@@ -495,6 +496,15 @@
     });
   }
 
+  // Counts finished exports for the popup's one-time rating ask (#35).
+  function countExport() {
+    return storageGet([EXPORTS_KEY]).then(function (res) {
+      var patch = {};
+      patch[EXPORTS_KEY] = (Number(res[EXPORTS_KEY]) || 0) + 1;
+      return storageSet(patch);
+    });
+  }
+
   // Pro Word export (#24): one .docx with a Heading 1 per clip, built by docx.js.
   function exportBinderDocx() {
     var docx = root.__CleanPrintDocx;
@@ -665,6 +675,7 @@
         return;
       }
       root.print();
+      countExport();
     });
 
     document.getElementById('btnDocxCombined').addEventListener('click', function () {
@@ -678,6 +689,7 @@
         return;
       }
       exportBinderDocx();
+      countExport();
       document.getElementById('printStatusHint').textContent = t('savedDocx1') + studioState.clips.length + t('savedDocx2');
     });
   }
