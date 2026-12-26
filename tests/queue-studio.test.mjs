@@ -28,9 +28,11 @@ const clip = (n, extra = {}) => ({
 });
 
 /** Opens queue-studio.html with queue-studio.js, a fake extension API and a fake licence SDK. */
-async function openStudio({ storage = {}, sdk = createSdk(), apiName = 'chrome', style = 'callback', language, beforeLoad } = {}) {
+async function openStudio({ storage = {}, sdk = createSdk(), apiName = 'chrome', style = 'callback', language, beforeLoad, confirmAnswer = true } = {}) {
   const page = createPage({ url: 'chrome-extension://cleanprint-test/queue-studio.html', body: pageBody('queue-studio.html') });
   pages.push(page);
+  const confirms = [];
+  page.window.confirm = (message) => { confirms.push(message); return confirmAnswer; };
   const api = createExtensionApi({ storage, style });
   if (apiName) page.window[apiName] = api;
   if (sdk) page.window.CraftLeafSDK = sdk;
@@ -54,7 +56,7 @@ async function openStudio({ storage = {}, sdk = createSdk(), apiName = 'chrome',
   };
   const gateShown = () => !$('proGateBox').classList.contains('hidden');
   const pageRule = () => document.getElementById('cleanprint-binder-page-rule').textContent;
-  return { page, api, sdk, $, sheet, texts, change, click, gateShown, pageRule };
+  return { page, api, sdk, $, sheet, texts, change, click, gateShown, pageRule, confirms };
 }
 
 test('an empty queue shows the empty binder and the Pro gate', async () => {
@@ -299,6 +301,40 @@ test('+ Sample Pack loads two demo clips and Clear empties the queue', async () 
   await click('btnClearQueue');
   assert.deepEqual(api.data[QUEUE], []);
   assert.equal($('lblClipCount').textContent, '0');
+});
+
+test('+ Sample Pack adds to the user\'s clips and Clear asks first: a misclick never deletes clips (#41)', async () => {
+  const mine = [clip(1), clip(2), clip(3)];
+  const first = await openStudio({ sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: mine }, confirmAnswer: false });
+  await first.click('btnLoadSample');
+  await first.click('btnLoadSample');
+  const titles = ['Clip 1', 'Clip 2', 'Clip 3', 'Designing Zero-Latency SQLite Write-Ahead Logging (WAL) Systems', 'Manifest V3 Least-Privilege Architecture Checklist'];
+  assert.deepEqual(first.api.data[QUEUE].map((c) => c.title), titles, 'samples are appended once');
+  assert.deepEqual(first.confirms, [], 'adding samples needs no confirmation');
+
+  // Reload the studio on the same storage, as after a tab reload.
+  const again = await openStudio({ sdk: createSdk({ unlocked: true }), storage: first.api.data, confirmAnswer: false });
+  assert.equal(again.$('lblClipCount').textContent, '5');
+  await again.click('btnClearQueue');
+  assert.deepEqual(again.confirms, ['Remove all 5 clips from the queue? This cannot be undone.']);
+  assert.deepEqual(again.api.data[QUEUE].map((c) => c.title), titles, 'a dismissed Clear keeps every clip');
+  assert.deepEqual(callsTo(again.api, 'storage.set'), []);
+
+  const zh = await openStudio({ storage: { [LANG]: 'zh', [QUEUE]: mine } });
+  await zh.click('btnClearQueue');
+  assert.deepEqual(zh.confirms, ['要从队列中移除全部 3 条剪藏吗？此操作无法撤销。']);
+  assert.deepEqual(zh.api.data[QUEUE], [], 'a confirmed Clear empties the queue');
+  await zh.click('btnClearQueue');
+  assert.equal(zh.confirms.length, 1, 'an empty queue clears without asking');
+
+  const full = Array.from({ length: 39 }, (_, i) => clip(i + 1));
+  const nearlyFull = await openStudio({ storage: { [QUEUE]: full } });
+  await nearlyFull.click('btnLoadSample');
+  assert.equal(nearlyFull.api.data[QUEUE].length, 40, 'the 40-clip cap holds');
+  assert.deepEqual(nearlyFull.api.data[QUEUE].slice(0, 39), full, 'no user clip makes room for a sample');
+  const over = await openStudio({ storage: { [QUEUE]: Array.from({ length: 41 }, (_, i) => clip(i + 1)) } });
+  await over.click('btnLoadSample');
+  assert.equal(over.api.data[QUEUE].length, 41, 'an over-full queue is left as it is');
 });
 
 test('Unlock verifies the key with Gumroad, saves it and keeps the studio unlocked', async () => {
