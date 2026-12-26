@@ -32,3 +32,18 @@ test('pack: rebuilds of the same src are byte-identical whatever the file times 
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test('pack: fails when the Firefox manifest drops gecko_android (#37)', () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'cleanprint-pack-android-'));
+  try {
+    fs.cpSync(ROOT, tmp, { recursive: true, filter: (src) => !/[/\\](\.git|node_modules|dist|coverage)$/.test(src) });
+    const file = path.join(tmp, 'manifest.firefox.json');
+    const manifest = JSON.parse(fs.readFileSync(file, 'utf8'));
+    delete manifest.browser_specific_settings.gecko_android;
+    fs.writeFileSync(file, JSON.stringify(manifest, null, 2));
+    const run = () => execFileSync(process.execPath, [path.join(tmp, 'scripts/pack.mjs')], { cwd: tmp, stdio: 'pipe', env: { ...process.env, CLEANPRINT_PACK_DIST: path.join(tmp, 'out') } });
+    assert.throws(run, (err) => /gecko_android/.test(String(err.stderr) + String(err.stdout)));
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});

@@ -58,6 +58,8 @@ const zhBrands = AI_BRANDS.filter((b) => new RegExp(`(^|[^A-Za-z])${b}([^A-Za-z]
 if (zhBrands.length > 1) fail(`zh-CN store copy names ${zhBrands.length} AI products (${zhBrands.join(', ')}); at most one (keyword spam, L-0100)`);
 if (!chromium.background?.service_worker) fail('src/manifest.json: background.service_worker missing');
 if (!firefox.browser_specific_settings?.gecko?.id) fail('manifest.firefox.json: gecko id missing');
+// Firefox for Android lists only add-ons that declare gecko_android (#37); 142 is the first Android release with data_collection_permissions (addons-linter).
+if (!firefox.browser_specific_settings?.gecko_android?.strict_min_version) fail('manifest.firefox.json: gecko_android.strict_min_version missing (Firefox for Android, #37)');
 
 // Every file the manifests point at is in the package.
 const referenced = new Set([
