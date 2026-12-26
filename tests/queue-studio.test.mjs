@@ -337,6 +337,26 @@ test('+ Sample Pack adds to the user\'s clips and Clear asks first: a misclick n
   assert.equal(over.api.data[QUEUE].length, 41, 'an over-full queue is left as it is');
 });
 
+test('+ Sample Pack on a full queue says so and writes nothing (#43)', async () => {
+  const forty = Array.from({ length: 40 }, (_, i) => clip(i + 1));
+  const en = await openStudio({ storage: { [QUEUE]: forty } });
+  await en.click('btnLoadSample');
+  assert.equal(en.$('printStatusHint').textContent, 'Queue is full (40 clips). Remove one first; nothing was replaced.');
+  assert.deepEqual(callsTo(en.api, 'storage.set'), []);
+  assert.deepEqual(en.api.data[QUEUE], forty);
+
+  const zh = await openStudio({ storage: { [LANG]: 'zh', [QUEUE]: forty } });
+  await zh.click('btnLoadSample');
+  assert.equal(zh.$('printStatusHint').textContent, '队列已满（40 条）。请先移除一条；现有内容没有被替换。');
+
+  const withSamples = await openStudio({ storage: { [QUEUE]: forty.slice(0, 38) } });
+  await withSamples.click('btnLoadSample');
+  const hint = withSamples.$('printStatusHint').textContent;
+  await withSamples.click('btnLoadSample');
+  assert.equal(withSamples.api.data[QUEUE].length, 40);
+  assert.equal(withSamples.$('printStatusHint').textContent, hint, 'samples already queued: nothing to report');
+});
+
 test('Unlock verifies the key with Gumroad, saves it and keeps the studio unlocked', async () => {
   const { $, api, click, sdk, gateShown, page } = await openStudio({ sdk: createSdk({ licenses: { [KEY]: VALID } }), storage: { [QUEUE]: [clip(1)] } });
   $('inpStudioKey').value = `  ${KEY} `;

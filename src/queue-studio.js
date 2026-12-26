@@ -51,7 +51,8 @@
       addPrint: 'Add at least 1 clip (or click "+ Sample Pack") before printing.',
       addDocx: 'Add at least 1 clip (or click "+ Sample Pack") before exporting.',
       savedDocx1: 'Saved ', savedDocx2: ' clip(s) as one .docx file.',
-      confirmClear: 'Remove all {count} clips from the queue? This cannot be undone.'
+      confirmClear: 'Remove all {count} clips from the queue? This cannot be undone.',
+      queueFull: 'Queue is full (40 clips). Remove one first; nothing was replaced.'
     },
     zh: {
       emptyQueue: '队列为空。在弹窗里剪藏任意标签页，或点“+ 示例合集”试一试。',
@@ -75,6 +76,7 @@
       addDocx: '导出前请至少添加 1 条剪藏（或点“+ 示例合集”）。',
       savedDocx1: '已把 ', savedDocx2: ' 条剪藏保存为一个 .docx 文件。',
       confirmClear: '要从队列中移除全部 {count} 条剪藏吗？此操作无法撤销。',
+      queueFull: '队列已满（40 条）。请先移除一条；现有内容没有被替换。',
       title: 'CleanPrint Pro — 多文章打印队列与小册子工作室',
       sbTitle: 'CleanPrint 队列工作室',
       sbSub: '多标签 PDF 合集与目录生成',
@@ -638,6 +640,10 @@
       var queued = {};
       studioState.clips.forEach(function (c) { queued[c && c.id] = true; });
       var samples = buildSampleClips().filter(function (c) { return !queued[c.id]; });
+      if (samples.length && studioState.clips.length >= MAX_QUEUE) {
+        document.getElementById('printStatusHint').textContent = t('queueFull');
+        return;
+      }
       studioState.clips = studioState.clips.concat(samples.slice(0, Math.max(0, MAX_QUEUE - studioState.clips.length)));
       persistClips();
       renderAll();
