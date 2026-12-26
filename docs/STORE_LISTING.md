@@ -22,7 +22,14 @@ Link a store from the README only once its listing answers HTTP 200, and drop th
 - **Keywords (Edge, max 7):** `print`, `pdf`, `chatgpt pdf`, `clean print`, `chatgpt to word`, `ai chat export`, `markdown export` (`chatgpt to word` replaced `reader view` with the Word export, #24)
 - **Homepage / support:** `https://963239327.github.io/craftleaf-studio/extensions/cleanprint/` · `…/cleanprint/#support`
 - **Privacy policy:** `https://963239327.github.io/craftleaf-studio/extensions/cleanprint/#privacy`
-- **Images:** `assets/promo_1_ai_chat_to_pdf.png`, `assets/promo_2_low_ink_before_after.png`, `assets/promo_3_multi_tab_pro_queue.png` (1280×800); `assets/store/small-promo-440x280.png` (Chrome small tile); `assets/store/edge-logo-300x300.png` (Edge logo).
+- **Screenshots (1280×800, AMO and Edge, in this order; real captures of the packed build, #36):**
+  1. `assets/screenshot_1_chat_to_pdf.png`: "An AI chat or article becomes a clean page: print it or save it as a vector PDF." / 「AI 对话或网页文章变成干净的阅读页，可直接打印或存成矢量 PDF。」
+  2. `assets/screenshot_2_word_export.png`: "Export .docx: headings, tables and code open in Word, ready to edit." / 「导出 .docx：标题、表格和代码原样在 Word 中打开，可直接编辑。」
+  3. `assets/screenshot_3_low_ink_before_after.png`: "Eco Low-Ink: dark code blocks, sidebars and ads stay off the paper." / 「省墨模式：深色代码块、侧栏和广告都不会印到纸上。」
+  4. `assets/screenshot_4_pro_binder.png`: "Pro: collect pages from many tabs into one binder with a table of contents." / 「Pro：把多个标签页收进一本带目录的合集，一次打印或导出。」
+
+  Retake them when the reader, the popup or an export changes visibly: load the packed Chromium zip in muted headless Chromium as `tests/e2e-extension.mjs` does, with Pro unlocked by a test hook only (no purchase); render the `.docx` and the PDF with macOS Quick Look (`qlmanage -t`). AMO: `POST …/previews/` (`image`, `position`), then `PATCH …/previews/<id>/` with `caption` per locale. The 2026-12-07 mock-ups `assets/promo_1…3_*.png` stay for the README only.
+- **Other images:** `assets/store/small-promo-440x280.png` (Chrome small tile); `assets/store/edge-logo-300x300.png` (Edge logo).
 - **Chrome distribution:** Non-Trader, the 30 EEA countries excluded — the same choice as RedacStep (`redacstep/docs/STORE_LISTING.md`), recorded here (#6).
 
 ### Description
