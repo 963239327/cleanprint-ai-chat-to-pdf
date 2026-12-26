@@ -8,6 +8,7 @@
  * window.print recorded instead of opening a dialog), Chromium prints it to an A4 PDF, and tests/helpers/pdf.mjs reads
  * the saved file back: numbers 4-6, the nested steps once and in order, both three-line code samples with their line
  * breaks and indentation, the first inside step 5. The build before #32 (78e53f7) fails here with its flattened print.
+ * Toolbar (#38): checkToolbarLayout measures the reader toolbar at 400–1280 px in en and zh and after scrolling.
  * Tooling, not product code (D-018). Run: `npm run pack && node tests/e2e-extension.mjs`
  */
 import assert from 'node:assert/strict';
@@ -50,6 +51,52 @@ await new Promise((r) => server.listen(0, '127.0.0.1', r));
 const local = `http://127.0.0.1:${server.address().port}`;
 const PRACTICE_URL = 'https://963239327.github.io/craftleaf-studio/extensions/cleanprint/practice/';
 const STORE_URL = 'https://chromewebstore.google.com/detail/cleanprint-e2e';
+
+// #38: at every width and in both languages the reader toolbar stays inside the window, wraps into few rows, sits
+// above the title when the reader opens, keeps every button reachable and stays on top after scrolling.
+// The fixed left: 50% toolbar before #38 fails here: half the window wide, 5 rows at 400 px, over the title.
+async function checkToolbarLayout(page) {
+  const rows = [];
+  for (const lang of ['en', 'zh']) {
+    await page.evaluate((l) => window.__CleanPrintStudio.activate({ lang: l }, true), lang);
+    for (const width of [400, 600, 900, 1280]) {
+      await page.setViewportSize({ width, height: 800 });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      const m = await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+        const bar = document.querySelector('#cleanprint-studio-root .cp-toolbar');
+        const box = bar.getBoundingClientRect();
+        const buttons = [...bar.querySelectorAll('button')].map((b) => {
+          const r = b.getBoundingClientRect();
+          return { text: b.textContent, top: Math.round(r.top + r.height / 2), height: Math.round(r.height), hit: b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2)) };
+        });
+        done({ vw: document.documentElement.clientWidth, left: box.left, right: box.right, width: box.width, bottom: box.bottom,
+          title: document.querySelector('#cleanprint-studio-root .cp-doc-title').getBoundingClientRect().top,
+          rows: new Set(buttons.map((b) => b.top)).size, missed: buttons.filter((b) => !b.hit).map((b) => b.text), heights: buttons.map((b) => b.height) });
+      }))));
+      const at = `${lang} ${width}px`;
+      assert.ok(m.left >= 0 && m.right <= m.vw, `${at}: the toolbar stays inside the window (${m.left}–${m.right} of ${m.vw})`);
+      assert.ok(m.width > m.vw / 2 || m.rows === 1, `${at}: the toolbar uses the width it has (${m.width} of ${m.vw}, ${m.rows} rows)`);
+      assert.ok(m.rows <= (width >= 1280 ? 1 : width >= 600 ? 2 : 3), `${at}: the toolbar wraps into ${m.rows} rows`);
+      assert.ok(m.bottom <= m.title, `${at}: the toolbar (bottom ${m.bottom}) sits above the title (top ${m.title})`);
+      assert.deepEqual(m.missed, [], `${at}: every toolbar button is reachable`);
+      assert.ok(Math.max(...m.heights) < 1.5 * Math.min(...m.heights), `${at}: no button label wraps (heights ${m.heights})`);
+      rows.push(m.rows);
+    }
+  }
+  await page.setViewportSize({ width: 600, height: 300 });
+  const scrolled = await page.evaluate(() => new Promise((done) => {
+    window.scrollTo(0, document.documentElement.scrollHeight);
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const bar = document.querySelector('#cleanprint-studio-root .cp-toolbar');
+      const exit = [...bar.querySelectorAll('button')].pop().getBoundingClientRect();
+      done({ y: window.scrollY, top: bar.getBoundingClientRect().top, hit: bar.contains(document.elementFromPoint(exit.left + exit.width / 2, exit.top + exit.height / 2)) });
+    }));
+  }));
+  assert.ok(scrolled.y > 0, 'the reader scrolls in a 300 px high window');
+  assert.ok(Math.abs(scrolled.top - 12) < 1 && scrolled.hit, `the toolbar stays reachable at the top after scrolling (${JSON.stringify(scrolled)})`);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  return `fits 400–1280 px in en and zh (${Math.min(...rows)}–${Math.max(...rows)} rows) and stays on top when scrolled`;
+}
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cleanprint-e2e-'));
 const extDir = path.join(work, 'ext');
@@ -154,6 +201,7 @@ try {
     const txt = execFileSync('textutil', ['-convert', 'txt', '-stdout', docxPath], { encoding: 'utf8' });
     assert.match(txt, /What is WAL\?[\s\S]*PRAGMA journal_mode = WAL;/, 'textutil reads the turns');
   }
+  const toolbar = await checkToolbarLayout(chat);
   await chat.close();
 
   const steps = await open(`${local}/c/32`);
@@ -171,7 +219,7 @@ try {
 
   assert.deepEqual(errors, [], 'no page errors');
   assert.deepEqual(outside, [], 'no request leaves the extension or the local page');
-  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio, the Gemini reader and its .docx export work; the #32 steps print to an A4 PDF that reads back ${printed}; 0 errors, 0 outside requests`);
+  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio, the Gemini reader and its .docx export work; the reader toolbar ${toolbar}; the #32 steps print to an A4 PDF that reads back ${printed}; 0 errors, 0 outside requests`);
 } finally {
   await context?.close();
   server.close();
