@@ -159,7 +159,7 @@
       queueLocked: '+ 加入队列 (Pro)',
       unlockHint: '请点工具栏里的 CleanPrint 图标解锁 Pro',
       queued: '已加入队列（{count}）',
-      queueFull: '队列已满（40 条），请先在合并打印台删除一条',
+      queueFull: '队列已满（40 条），请先在合并打印台移除一条',
       exportMd: '导出 .md',
       savedMd: '已保存 .md！',
       exportDocx: '导出 .docx',

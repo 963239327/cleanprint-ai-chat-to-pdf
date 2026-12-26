@@ -120,7 +120,7 @@
       statusAiChat: ' · AI 问答已就绪',
       statusLocal: ' · 本地模式',
       clipFailed: '无法从此标签页提取可读内容。',
-      queueFull: '队列已满（40 条）。请先在「合并打印台」里删除一条；现有内容没有被替换。',
+      queueFull: '队列已满（40 条）。请先在「合并打印台」里移除一条；现有内容没有被替换。',
       rateAsk: '觉得 CleanPrint 好用？去商店给个评分 →',
       rateDismiss: '关闭提示'
     }

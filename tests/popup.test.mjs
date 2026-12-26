@@ -580,7 +580,7 @@ test('Clip Tab fills the queue to 40, then refuses the 41st clip and keeps every
 
   const zh = await openPopup({ language: 'zh-CN', sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: queue } });
   await zh.click('btnClipTab');
-  assert.deepEqual(zh.feedback(), ['队列已满（40 条）。请先在「合并打印台」里删除一条；现有内容没有被替换。', 'feedback-line warn']);
+  assert.deepEqual(zh.feedback(), ['队列已满（40 条）。请先在「合并打印台」里移除一条；现有内容没有被替换。', 'feedback-line warn']);
   assert.equal(zh.api.data[QUEUE].length, 40);
 
   const corrupted = await openPopup({ sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: 'oops' } });
