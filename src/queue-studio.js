@@ -10,6 +10,8 @@
     : (typeof chrome !== 'undefined' && chrome && chrome.runtime ? chrome : null);
 
   var QUEUE_KEY = 'cleanprint_queue_v1';
+  // Same cap as the popup and the background; the user's clips are never replaced to make room (#39, #41).
+  var MAX_QUEUE = 40;
   var LICENSE_KEY = 'cleanprint_license_v1';
   var EXPORTS_KEY = 'cleanprint_exports_v1';
 
@@ -48,7 +50,8 @@
       gateDocx: 'Please unlock CleanPrint Pro ($5.99 lifetime) above to export the combined Word file.',
       addPrint: 'Add at least 1 clip (or click "+ Sample Pack") before printing.',
       addDocx: 'Add at least 1 clip (or click "+ Sample Pack") before exporting.',
-      savedDocx1: 'Saved ', savedDocx2: ' clip(s) as one .docx file.'
+      savedDocx1: 'Saved ', savedDocx2: ' clip(s) as one .docx file.',
+      confirmClear: 'Remove all {count} clips from the queue? This cannot be undone.'
     },
     zh: {
       emptyQueue: '队列为空。在弹窗里剪藏任意标签页，或点“+ 示例合集”试一试。',
@@ -71,6 +74,7 @@
       addPrint: '打印前请至少添加 1 条剪藏（或点“+ 示例合集”）。',
       addDocx: '导出前请至少添加 1 条剪藏（或点“+ 示例合集”）。',
       savedDocx1: '已把 ', savedDocx2: ' 条剪藏保存为一个 .docx 文件。',
+      confirmClear: '要从队列中移除全部 {count} 条剪藏吗？此操作无法撤销。',
       title: 'CleanPrint Pro — 多文章打印队列与小册子工作室',
       sbTitle: 'CleanPrint 队列工作室',
       sbSub: '多标签 PDF 合集与目录生成',
@@ -629,13 +633,19 @@
       renderBinderSheet();
     });
 
+    // "+ Sample Pack" adds the samples that are not queued yet, after the user's clips and within the cap (#41).
     document.getElementById('btnLoadSample').addEventListener('click', function () {
-      studioState.clips = buildSampleClips();
+      var queued = {};
+      studioState.clips.forEach(function (c) { queued[c && c.id] = true; });
+      var samples = buildSampleClips().filter(function (c) { return !queued[c.id]; });
+      studioState.clips = studioState.clips.concat(samples.slice(0, Math.max(0, MAX_QUEUE - studioState.clips.length)));
       persistClips();
       renderAll();
     });
 
     document.getElementById('btnClearQueue').addEventListener('click', function () {
+      var count = studioState.clips.length;
+      if (count && !root.confirm(t('confirmClear').replace('{count}', count))) return;
       studioState.clips = [];
       persistClips();
       renderAll();
