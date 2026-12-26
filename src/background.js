@@ -11,6 +11,8 @@
     : (typeof chrome !== 'undefined' && chrome && chrome.runtime ? chrome : null);
 
   var QUEUE_KEY = 'cleanprint_queue_v1';
+  // A full queue refuses new clips; only the user removes clips (#39).
+  var MAX_QUEUE = 40;
   var LICENSE_KEY = 'cleanprint_license_v1';
 
   function storageGet(keys) {
@@ -75,8 +77,8 @@
         return { ok: false, reason: 'pro_required' };
       }
       var list = Array.isArray(data[QUEUE_KEY]) ? data[QUEUE_KEY] : [];
-      if (list.length >= 40) {
-        list = list.slice(list.length - 39);
+      if (list.length >= MAX_QUEUE) {
+        return { ok: false, reason: 'queue_full', count: list.length };
       }
       list.push(clip);
       var patch = {};

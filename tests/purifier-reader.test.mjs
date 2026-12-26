@@ -288,6 +288,15 @@ test('+ Queue asks free users to unlock and sends Pro clips to the extension', a
     await flush();
     assert.equal(pro.feedback(), '', 'a refused clip shows no success message');
   }
+
+  api.runtime.messageHandler = () => ({ ok: false, reason: 'queue_full', count: 40 });
+  pro.button('+ Queue PDF').click();
+  await flush();
+  assert.equal(pro.feedback(), 'Queue full (40): remove one in Queue & TOC', 'a full queue says so (#39)');
+  pro.studio.activate({ lang: 'zh' }, true);
+  pro.button('+ 加入打印队列').click();
+  await flush();
+  assert.equal(pro.feedback(), '队列已满（40 条），请先在合并打印台删除一条');
 });
 
 test('+ Queue does nothing for Pro users when there is no extension messaging', () => {

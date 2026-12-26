@@ -123,7 +123,7 @@ The core reader purifier, AI-chat PDF exporter, 1-click Markdown exporter, font-
 | **Uncut Wrapped Code Blocks (`break-inside: avoid`) & Clean Tables** | ✅ | ✅ | ✅ |
 | **Dark Mode Eco Low-Ink Stylesheet + Hide Images Toggle** | ✅ | ✅ | ✅ |
 | **100% Local In-Browser Execution (Zero Content Uploads / Zero Tracking)** | ✅ | ✅ | ✅ |
-| **Multi-Tab Print Queue + Automatic Linked Table of Contents** | — | ✅ | ✅ |
+| **Multi-Tab Print Queue (up to 40 clips) + Automatic Linked Table of Contents** | — | ✅ | ✅ |
 | **4 Pro Typography & Layout Themes** *(Academic Serif, Minimalist Swiss, 2-Column Study Sheet, 2-Up Booklet)* | — | ✅ | ✅ |
 | **Marginless Browser URL / Date / Timestamp Header Remover** | — | ✅ | ✅ |
 | **Local ChatGPT Forked-Draft Markdown Branch Comparator Companion** *(`ChatGPT_Forked_Draft_Branch_Comparator_Studio.html` + fixtures: shared turns once, Path A vs. Path B follow-ups kept separate, missing parents flagged incomplete)* | — | ✅ ([Worked Demo](https://963239327.github.io/craftleaf-studio/seo/print-chatgpt-conversation-to-pdf-cleanly.html#forkedDraftComparisonSection)) | ✅ |
