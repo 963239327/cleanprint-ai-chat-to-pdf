@@ -564,14 +564,24 @@ test('Clip Tab takes only the highlighted text when there is a selection', async
   assert.deepEqual(p.feedback(), ['已截取选中内容入队！当前共 1', 'feedback-line']);
 });
 
-test('the queue keeps the 40 newest clips and replaces a corrupted queue', async () => {
-  const old = Array.from({ length: 40 }, (_, i) => ({ id: `old_${i}`, title: `Old ${i}`, blocks: [] }));
+test('Clip Tab fills the queue to 40, then refuses the 41st clip and keeps every clip; a corrupted queue is replaced (#39)', async () => {
+  const old = Array.from({ length: 39 }, (_, i) => ({ id: `old_${i}`, title: `Old ${i}`, blocks: [] }));
   const full = await openPopup({ sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: old } });
-  assert.equal(full.text('queueCountBadge'), '40');
+  assert.equal(full.text('queueCountBadge'), '39');
   await full.click('btnClipTab');
-  assert.equal(full.api.data[QUEUE].length, 40);
-  assert.equal(full.api.data[QUEUE][0].id, 'old_1');
-  assert.equal(full.api.data[QUEUE][39].title, 'Field Notes on Vector PDFs');
+  assert.deepEqual(full.feedback(), ['Clipped to Print Queue! Total items: 40', 'feedback-line']);
+  const queue = full.api.data[QUEUE];
+  assert.equal(queue[39].title, 'Field Notes on Vector PDFs');
+  await full.click('btnClipTab');
+  assert.deepEqual(full.feedback(), ['Queue is full (40 clips). Remove one in Queue & TOC first; nothing was replaced.', 'feedback-line warn']);
+  assert.equal(full.text('queueCountBadge'), '40');
+  assert.equal(full.api.data[QUEUE], queue, 'the stored queue is not rewritten');
+  assert.deepEqual(full.api.data[QUEUE].map((c) => c.id).slice(0, 39), old.map((c) => c.id), 'the oldest clip is still there');
+
+  const zh = await openPopup({ language: 'zh-CN', sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: queue } });
+  await zh.click('btnClipTab');
+  assert.deepEqual(zh.feedback(), ['队列已满（40 条）。请先在「合并打印台」里删除一条；现有内容没有被替换。', 'feedback-line warn']);
+  assert.equal(zh.api.data[QUEUE].length, 40);
 
   const corrupted = await openPopup({ sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: 'oops' } });
   assert.equal(corrupted.text('queueCountBadge'), '0');

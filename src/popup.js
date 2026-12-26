@@ -11,6 +11,8 @@
 
   var SETTINGS_KEY = 'cleanprint_settings_v1';
   var QUEUE_KEY = 'cleanprint_queue_v1';
+  // A full queue refuses new clips; only the user removes clips (#39).
+  var MAX_QUEUE = 40;
   var LICENSE_KEY = 'cleanprint_license_v1';
   var LANG_KEY = 'cleanprint_lang_v1';
   var EXPORTS_KEY = 'cleanprint_exports_v1';
@@ -67,6 +69,7 @@
       statusAiChat: ' · AI Q&A Ready',
       statusLocal: ' · Local Mode',
       clipFailed: 'Could not extract readable blocks from this tab.',
+      queueFull: 'Queue is full (40 clips). Remove one in Queue & TOC first; nothing was replaced.',
       rateAsk: 'Enjoying CleanPrint? Rate it in the store →',
       rateDismiss: 'Dismiss'
     },
@@ -117,6 +120,7 @@
       statusAiChat: ' · AI 问答已就绪',
       statusLocal: ' · 本地模式',
       clipFailed: '无法从此标签页提取可读内容。',
+      queueFull: '队列已满（40 条）。请先在「合并打印台」里删除一条；现有内容没有被替换。',
       rateAsk: '觉得 CleanPrint 好用？去商店给个评分 →',
       rateDismiss: '关闭提示'
     }
@@ -587,7 +591,10 @@
         }
         storageGet([QUEUE_KEY]).then(function (data) {
           var list = Array.isArray(data[QUEUE_KEY]) ? data[QUEUE_KEY] : [];
-          if (list.length >= 40) list = list.slice(list.length - 39);
+          if (list.length >= MAX_QUEUE) {
+            showQueueFeedback(t('queueFull'), true);
+            return;
+          }
           list.push(res.clip);
           var patch = {};
           patch[QUEUE_KEY] = list;

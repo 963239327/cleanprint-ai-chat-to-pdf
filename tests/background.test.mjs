@@ -106,12 +106,15 @@ test('empty clips are refused before storage is touched', async () => {
   assert.deepEqual(api.calls, []);
 });
 
-test('the queue keeps the 40 newest clips and replaces a corrupted queue', async () => {
-  const api = createExtensionApi({ storage: { [LICENSE]: VERIFIED, [QUEUE]: clips(40) } });
+test('a full queue (40) refuses the next clip and keeps every clip; a corrupted queue is replaced (#39)', async () => {
+  const api = createExtensionApi({ storage: { [LICENSE]: VERIFIED, [QUEUE]: clips(39) } });
   const bg = startWorker(api);
 
-  assert.deepEqual(plain(await bg.appendClipToQueue(clip(41))), { ok: true, count: 40 });
-  assert.deepEqual(api.data[QUEUE].map((c) => c.id), clips(41).slice(1).map((c) => c.id));
+  assert.deepEqual(plain(await bg.appendClipToQueue(clip(40))), { ok: true, count: 40 });
+  const sets = callsTo(api, 'storage.set').length;
+  assert.deepEqual(plain(await bg.appendClipToQueue(clip(41))), { ok: false, reason: 'queue_full', count: 40 });
+  assert.equal(callsTo(api, 'storage.set').length, sets, 'nothing is written');
+  assert.deepEqual(api.data[QUEUE].map((c) => c.id), clips(40).map((c) => c.id), 'the oldest clip is still there');
 
   api.data[QUEUE] = { broken: true };
   assert.deepEqual(plain(await bg.appendClipToQueue(clip(42))), { ok: true, count: 1 });
