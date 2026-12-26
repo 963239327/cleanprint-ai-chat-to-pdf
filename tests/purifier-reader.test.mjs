@@ -374,6 +374,50 @@ test('Export .docx downloads the chat as a Word file named after its title (#24)
   assert.equal(tab.blobs.get(download.href).revoked, true);
 });
 
+test('Export .md keeps images like the reader and Word, in lists too, and drops them when images are hidden (#40)', async () => {
+  const body = `<main>
+    <div data-message-author-role="user"><div class="whitespace-pre-wrap">Chart the sales.</div></div>
+    <div data-message-author-role="assistant"><div class="markdown prose">
+      <p>Here is the chart:</p><img src="https://cdn.example/img/chart (v2).png" alt="Sales [Q4] chart" width="400" height="300">
+      <ol><li><p>Step one</p><img src="https://cdn.example/step.png" alt="" width="200" height="100"></li><li>Step two <a href="https://cdn.example/full.png"><img src="https://cdn.example/thumb.png" alt="Thumb" width="300" height="200"></a></li></ol>
+      <img src="data:image/png;base64,iVBORw0KGgo=" alt="Inline plot" width="400" height="300">
+    </div></div>
+  </main>`;
+  const tab = openTab({ url: 'https://chatgpt.com/c/40', body, title: 'Chart' });
+  tab.studio.activate({}, false);
+  assert.equal(tab.overlay().querySelectorAll('img.cp-image').length, 4, 'the reader shows all four images');
+
+  tab.button('Export .md').click();
+  const md = await tab.blobs.get(tab.downloads[0].href).blob.text();
+  assert.ok(md.endsWith([
+    '## Response #2 (ChatGPT)',
+    '',
+    'Here is the chart:',
+    '',
+    '![Sales \\[Q4\\] chart](https://cdn.example/img/chart%20%28v2%29.png)',
+    '',
+    '1. Step one',
+    '',
+    '   ![](https://cdn.example/step.png)',
+    '2. Step two',
+    '',
+    '   ![Thumb](https://cdn.example/thumb.png)',
+    '',
+    '[Image: Inline plot]',
+    '',
+  ].join('\n')), md);
+  assert.doesNotMatch(md, /data:image/);
+  tab.button('Export .docx').click();
+  const doc = readDocx(new Uint8Array(await tab.blobs.get(tab.downloads[1].href).blob.arrayBuffer()));
+  assert.deepEqual(doc.text('Caption'), ['[Image: Sales [Q4] chart] https://cdn.example/img/chart%20(v2).png', '[Image] https://cdn.example/step.png', '[Image: Thumb] https://cdn.example/thumb.png', '[Image: Inline plot]']);
+
+  tab.button('Images').click();
+  tab.button('Export .md').click();
+  const hidden = await tab.blobs.get(tab.downloads[2].href).blob.text();
+  assert.doesNotMatch(hidden, /Image|!\[|cdn\.example/);
+  assert.match(hidden, /Here is the chart:\n\n1\. Step one\n2\. Step two\n$/);
+});
+
 test('steps keep their nested list and code in the reader, Markdown and Word, like the code outside the list (#32)', async () => {
   const tab = openTab({ url: 'https://chatgpt.com/c/32', body: NESTED_LIST_CHAT, title: 'Steps' });
   tab.studio.activate({}, false);

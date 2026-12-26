@@ -557,6 +557,9 @@ test('serializeParsedToMarkdown writes front matter and every block type', () =>
       { type: 'table', rows: [] },
       { type: 'hr' },
       { type: 'image', src: 'x.png' },
+      { type: 'image', src: 'blob:https://x/1', alt: ' A\n b ' },
+      { type: 'image', src: 'data:image/png;base64,AAAA' },
+      { type: 'image' },
     ],
   });
   assert.equal(md, [
@@ -599,6 +602,14 @@ test('serializeParsedToMarkdown writes front matter and every block type', () =>
     '| A | B\\|C |\n| --- | --- |\n| 1 | 2 |',
     '',
     '---',
+    '',
+    '![](x.png)',
+    '',
+    '[Image: A b]',
+    '',
+    '[Image]',
+    '',
+    '![]()',
     '',
   ].join('\n'));
 });

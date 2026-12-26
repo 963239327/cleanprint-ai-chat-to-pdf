@@ -396,6 +396,16 @@
     return span;
   }
 
+  function imagesIn(nodes) {
+    var out = [];
+    nodes.forEach(function (n) {
+      if (n.nodeType !== 1) return;
+      if (n.tagName.toLowerCase() === 'img') out.push(n);
+      else Array.prototype.push.apply(out, n.querySelectorAll('img'));
+    });
+    return out;
+  }
+
   function extractBlocksFromContainer(container) {
     var blocks = [];
     var leafMinLength = 28;
@@ -516,11 +526,12 @@
       var nodes = Array.prototype.slice.call(li.childNodes);
       var split = 0;
       while (split < nodes.length && !isBlockChild(nodes[split])) split++;
-      if (split === nodes.length) {
+      if (split === nodes.length && !li.querySelector('img')) {
         var text = blockText(li, false);
         return text ? { text: text, runs: extractInlineRuns(li) } : null;
       }
-      var lead = inlineWrapper(li, nodes.slice(0, split));
+      var leadNodes = nodes.slice(0, split);
+      var lead = inlineWrapper(li, leadNodes);
       var rest = nodes.slice(split);
       if (!blockText(lead, false)) {
         // A loose item's first paragraph (<li><p>Step</p><pre>…) is the item's own text; empty ones before it are skipped.
@@ -529,6 +540,7 @@
           (rest[k].tagName.toLowerCase() === 'p' && !rest[k].querySelector('img')))) k++;
         if (k < rest.length && rest[k].nodeType === 1 && rest[k].tagName.toLowerCase() === 'p' && blockText(rest[k], false)) {
           lead = rest[k];
+          leadNodes = [lead];
           rest = rest.slice(k + 1);
         }
       }
@@ -536,12 +548,15 @@
       var outerMin = leafMinLength;
       blocks = [];
       leafMinLength = 1;
+      // Inline images (<li>Step<img>) become the item's first child blocks instead of vanishing with the text (#40).
+      imagesIn(leadNodes).forEach(walk);
       var pending = [];
       function flushInline() {
         if (!pending.length) return;
         var wrap = inlineWrapper(li, pending);
         var pText = blockText(wrap, true);
         if (pText) blocks.push({ type: 'paragraph', text: pText, runs: extractInlineRuns(wrap) });
+        imagesIn(pending).forEach(walk);
         pending = [];
       }
       rest.forEach(function (child) {
@@ -1346,12 +1361,20 @@
     ]);
   }
 
-  function blocksToMarkdown(blocks) {
+  // Like docx.js, data: and blob: images keep only their description: the URL is huge or dies with the tab (#40).
+  function imageMarkdown(b) {
+    var alt = String(b.alt || '').replace(/\s+/g, ' ').trim();
+    var src = String(b.src || '');
+    if (/^(data|blob):/i.test(src)) return '[Image' + (alt ? ': ' + alt : '') + ']';
+    return '![' + alt.replace(/([\\[\]])/g, '\\$1') + '](' + src.replace(/[\s()<>]/g, function (c) { return '%' + ('0' + c.charCodeAt(0).toString(16).toUpperCase()).slice(-2); }) + ')';
+  }
+
+  function blocksToMarkdown(blocks, opts) {
     var out = [];
     (blocks || []).forEach(function (b) {
       if (b.type === 'qa-turn') {
         var hdr = (b.role === 'user' ? '## Prompt #' : '## Response #') + b.turnIndex + ' (' + (b.speaker || '') + ')';
-        out.push(hdr + '\n\n' + blocksToMarkdown(b.blocks));
+        out.push(hdr + '\n\n' + blocksToMarkdown(b.blocks, opts));
       } else if (b.type === 'heading') {
         var hashes = new Array(Math.min(6, Math.max(2, b.level || 2)) + 1).join('#');
         out.push(hashes + ' ' + b.text);
@@ -1367,7 +1390,7 @@
         var first = b.start === undefined ? 1 : b.start;
         var lines = (b.items || []).map(function (it, idx) {
           var marker = b.ordered ? (first + idx) + '. ' : '- ';
-          return marker + listItemMarkdown(it, marker.length);
+          return marker + listItemMarkdown(it, marker.length, opts);
         });
         out.push(lines.join('\n'));
       } else if (b.type === 'table' && b.rows && b.rows.length) {
@@ -1382,16 +1405,18 @@
         out.push(tLines.join('\n'));
       } else if (b.type === 'hr') {
         out.push('---');
+      } else if (b.type === 'image' && !(opts && opts.hideImages)) {
+        out.push(imageMarkdown(b));
       }
     });
     return out.join('\n\n');
   }
 
   // An item's text, then its child blocks indented under the marker so Markdown keeps them inside the item.
-  function listItemMarkdown(it, width) {
+  function listItemMarkdown(it, width, opts) {
     var body = it.text || '';
-    if (it.blocks && it.blocks.length) {
-      var child = blocksToMarkdown(it.blocks);
+    var child = it.blocks && it.blocks.length ? blocksToMarkdown(it.blocks, opts) : '';
+    if (child) {
       var tight = it.blocks[0].type === 'code' || (it.blocks[0].type === 'list' && (!it.blocks[0].ordered || it.blocks[0].start === undefined));
       body = body ? body + (tight ? '\n' : '\n\n') + child : child;
     }
@@ -1406,7 +1431,7 @@
     return 'CleanPrint Studio' + (manifest.version ? ' v' + manifest.version : '');
   }
 
-  function serializeParsedToMarkdown(parsed) {
+  function serializeParsedToMarkdown(parsed, opts) {
     var dateIso = new Date().toISOString();
     var safeTitle = String((parsed && parsed.title) || 'CleanPrint Export').replace(/"/g, '\\"');
     var fm = [
@@ -1420,7 +1445,7 @@
       '',
       '# ' + ((parsed && parsed.title) || 'CleanPrint Export'),
       '',
-      blocksToMarkdown((parsed && parsed.blocks) || []),
+      blocksToMarkdown((parsed && parsed.blocks) || [], opts),
       ''
     ];
     return fm.join('\n');
@@ -1467,7 +1492,7 @@
   function exportMarkdownFile(parsed) {
     /* node:coverage ignore next */ // defensive: the toolbar always passes the parsed page
     var src = parsed || state.lastParsed || parseDocument(document, document.location, false);
-    var mdText = serializeParsedToMarkdown(src);
+    var mdText = serializeParsedToMarkdown(src, { hideImages: state.settings.hideImages });
     downloadBlob(new Blob([mdText], { type: 'text/markdown;charset=utf-8' }), exportSlug(src.title) + '.md');
     return mdText;
   }
