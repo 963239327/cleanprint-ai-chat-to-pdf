@@ -404,6 +404,33 @@ test('list items keep nested blocks in source order, with their own words and th
   ]);
 });
 
+test('Markdown keeps citations in paragraphs, list items and quotes beside formulas (#44)', () => {
+  const tab = openTab({ body: `<article>
+    <p>The <a href="https://example.org/archive/2">Harbour ledger, 1871</a> lists 12 ships.</p>
+    <ul><li>See <a href="/archive/3">folio 3</a></li></ul>
+    <blockquote><math><mi>x</mi></math> from <a href="http://ref.example/a (b)">source [2]</a><br>Ask <a href="mailto:me@example.org">me</a>.</blockquote>
+    <p>Read <a href="javascript:alert(1)">this</a> or <a href="data:text/plain,hi">that</a>.</p>
+  </article>` });
+  const md = tab.studio.serializeParsedToMarkdown(clipOf(tab).clip);
+  assert.ok(md.endsWith([
+    'The [Harbour ledger, 1871](https://example.org/archive/2) lists 12 ships.',
+    '',
+    '- See [folio 3](https://blog.example/archive/3)',
+    '',
+    '> $x$ from [source \\[2\\]](http://ref.example/a%20%28b%29)  ',
+    '> Ask [me](mailto:me@example.org).',
+    '',
+    'Read this or that.',
+    '',
+  ].join('\n')), md);
+});
+
+test('Markdown keeps inline styles, including spaces at their edges and backticks in code (#44)', () => {
+  const tab = openTab({ body: '<p>Use <strong> bold </strong>and <em>italic</em>, then <code>npm ci</code> or <code>`x`</code>.</p>' });
+  const md = tab.studio.serializeParsedToMarkdown(clipOf(tab).clip);
+  assert.ok(md.endsWith('\nUse **bold** and *italic*, then `npm ci` or `` `x` ``.\n'), md);
+});
+
 test("Markdown indents an item's blocks under its marker and keeps blank code lines empty (#32)", () => {
   const { serializeParsedToMarkdown } = openTab().studio;
   const md = serializeParsedToMarkdown({
@@ -477,7 +504,7 @@ test('formulas keep their TeX source in the text and the Markdown instead of gar
   assert.deepEqual(JSON.parse(tex(answer[5].rows)), [
     { header: true, cells: ['Term', 'Value'] },
     { header: false, cells: ['$x^2$', '4'], runs: [[{ kind: 'math', text: '$x^2$', tex: 'x^2', display: false }], null] },
-  ], 'only rows with a formula carry runs');
+  ], 'plain rows need no runs');
   assert.equal(answer[2].type, 'math', 'a display formula between paragraphs is a block of its own');
   assert.equal(answer[3].runs[1].display, true);
   assert.deepEqual(answer[1].runs[1].mathml, {
@@ -485,7 +512,7 @@ test('formulas keep their TeX source in the text and the Markdown instead of gar
   }, 'the MathML copy is kept without its TeX annotation');
 
   const md = tab.studio.serializeParsedToMarkdown(clip);
-  assert.match(md, /\nThe ratio \$\\frac\{a\}\{b\}\$ is \$x\^2\$ small\.\n/);
+  assert.match(md, /\nThe ratio \$\\frac\{a\}\{b\}\$ is \$x\^2\$ \*\*small\*\*\.\n/);
   assert.match(md, /\n\$\$\n\\sum_\{i=1\}\^\{n\} i\n\$\$\n/);
   assert.match(md, /\nIdentity:\n\$\$\\begin\{pmatrix\}1 & 0 \\\\ 0 & 1\\end\{pmatrix\}\$\$\nholds\.\n/);
   assert.match(md, /\| \$x\^2\$ \| 4 \|/);

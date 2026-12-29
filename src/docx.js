@@ -262,14 +262,14 @@
   }
 
   /**
-   * doc: { title, meta: [lines under the title], sections: [{ title?, meta?, blocks }] }.
+   * doc: { title, titleRuns?, meta: [lines under the title], sections: [{ title?, meta?, blocks }] }.
    * A section with a title becomes a Heading 1 with its blocks one level deeper (Queue Studio clips).
    * Returns the .docx file as a Uint8Array.
    */
   function buildDocx(doc) {
     var now = new Date();
     var ctx = { links: [], orderedLists: [] };
-    var body = para('Title', textRun(doc.title)) +
+    var body = para('Title', inlineXml(ctx, doc.titleRuns, doc.title)) +
       (doc.meta || []).map(function (line) { return para('Subtitle', textRun(line)); }).join('');
     doc.sections.forEach(function (section) {
       var depth = 0;

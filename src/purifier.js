@@ -276,6 +276,10 @@
     return isMathRoot(node) || Boolean(node.querySelector(MATH_SELECTOR));
   }
 
+  function hasMathOrLink(node) {
+    return hasMath(node) || Boolean(node.querySelector('a[href]'));
+  }
+
   function rawText(node) {
     if (!hasMath(node)) return node.textContent || '';
     return mathAwareText(node).split(DISPLAY_BREAK).join(' ');
@@ -315,8 +319,8 @@
       if (!text.trim()) return;
       if (tag === 'code') {
         runs.push({ kind: 'code', text: text });
-      } else if ((tag === 'strong' || tag === 'b' || tag === 'em' || tag === 'i') && hasMath(child)) {
-        // Bold or italic text with a formula: keep the formula drawn, the words around it styled.
+      } else if ((tag === 'strong' || tag === 'b' || tag === 'em' || tag === 'i') && hasMathOrLink(child)) {
+        // Keep formulas and links intact, and style the words around them.
         var styled = (tag === 'strong' || tag === 'b') ? 'strong' : 'em';
         extractInlineRuns(child).forEach(function (r) {
           runs.push(r.kind === 'text' ? { kind: styled, text: r.text } : r);
@@ -327,10 +331,12 @@
         runs.push({ kind: 'em', text: text });
       } else if (tag === 'a') {
         var href = child.getAttribute('href') || '';
-        if (href && !/^javascript:/i.test(href)) {
+        if (href) {
           try {
             href = new URL(href, document.location.href).href;
           } catch (_e) {}
+        }
+        if (href && !/^javascript:/i.test(href)) {
           runs.push({ kind: 'link', text: text, href: href });
         } else {
           runs.push({ kind: 'text', text: text });
@@ -368,7 +374,7 @@
       Array.prototype.forEach.call(tr.querySelectorAll('th, td'), function (cell) {
         if (cell.tagName.toLowerCase() === 'th') isHeader = true;
         cells.push(blockText(cell, false));
-        cellRuns.push(hasMath(cell) ? extractInlineRuns(cell) : null);
+        cellRuns.push(hasMathOrLink(cell) ? extractInlineRuns(cell) : null);
       });
       if (cells.some(function (c) { return c.length > 0; })) {
         var row = { header: isHeader, cells: cells };
@@ -425,7 +431,7 @@
         var hText = blockText(node, false);
         if (hText) {
           var heading = { type: 'heading', level: Number(tag.slice(1)), text: hText };
-          if (hasMath(node)) heading.runs = extractInlineRuns(node);
+          if (hasMathOrLink(node)) heading.runs = extractInlineRuns(node);
           blocks.push(heading);
         }
         return;
@@ -763,6 +769,7 @@
     var title = ((doc.querySelector('h1') && doc.querySelector('h1').textContent) || doc.title || 'Untitled Document')
       .replace(/\s+/g, ' ')
       .trim();
+    var titleRuns;
     var clutterCount = countClutterNodes(doc);
     var blocks = [];
 
@@ -812,16 +819,17 @@
     if (!blocks.length) {
       var rootEl = findBestArticleRoot(doc);
       blocks = extractBlocksFromContainer(rootEl);
-      // Avoid duplicating main H1 inside body if identical to document header
+      // Use the first H1's runs in the title without repeating the heading in the body.
       if (blocks.length && blocks[0].type === 'heading' && blocks[0].level === 1 &&
           blocks[0].text.toLowerCase() === title.toLowerCase()) {
-        blocks.shift();
+        titleRuns = blocks.shift().runs;
       }
     }
 
     var words = countWordsInBlocks(blocks);
     return {
       title: title,
+      titleRuns: titleRuns,
       /* node:coverage ignore next */ // defensive: parseDocument is always called with document.location
       url: loc ? loc.href : '',
       domain: (loc && loc.hostname) ? loc.hostname.replace(/^www\./, '') : 'local-page',
@@ -858,7 +866,7 @@
   }
 
   function renderRunsInto(targetEl, runs, fallbackText) {
-    // Headings and table cells carry runs only when they hold a formula; plain ones are drawn from their text.
+    // Headings and table cells carry runs only when they hold a formula or link.
     if (!Array.isArray(runs) || !runs.length) {
       /* node:coverage ignore next */ // defensive: extracted paragraphs, quotes and list items always have text
       targetEl.textContent = fallbackText || '';
@@ -1361,12 +1369,42 @@
     ]);
   }
 
+  function linkMarkdown(text, href) {
+    return '[' + text.replace(/([\\[\]])/g, '\\$1') + '](' + href.replace(/[\s()<>]/g, function (c) { return '%' + ('0' + c.charCodeAt(0).toString(16).toUpperCase()).slice(-2); }) + ')';
+  }
+
   // Like docx.js, data: and blob: images keep only their description: the URL is huge or dies with the tab (#40).
   function imageMarkdown(b) {
     var alt = String(b.alt || '').replace(/\s+/g, ' ').trim();
     var src = String(b.src || '');
     if (/^(data|blob):/i.test(src)) return '[Image' + (alt ? ': ' + alt : '') + ']';
-    return '![' + alt.replace(/([\\[\]])/g, '\\$1') + '](' + src.replace(/[\s()<>]/g, function (c) { return '%' + ('0' + c.charCodeAt(0).toString(16).toUpperCase()).slice(-2); }) + ')';
+    return '!' + linkMarkdown(alt, src);
+  }
+
+  function inlineCodeMarkdown(text) {
+    var fence = '`';
+    while (text.indexOf(fence) !== -1) fence += fence;
+    var pad = /^`|`$/.test(text) ? ' ' : '';
+    return fence + pad + text + pad + fence;
+  }
+
+  // As in docx.js, prefer the reader's inline runs to plain text (#44).
+  function runsToMarkdown(runs, fallback, singleLine) {
+    if (!runs || !runs.length) return String(fallback || '');
+    return runs.map(function (r) {
+      if (r.kind === 'br') return '\n';
+      if (r.kind === 'math' && r.display) return DISPLAY_BREAK + r.text + DISPLAY_BREAK;
+      // Leave edge spaces outside the markers so, for example, " bold " becomes " **bold** ".
+      return String(r.text).replace(/\s+/g, ' ').replace(/\S(?:.*\S)?/, function (text) {
+        if (r.kind === 'link' && /^(https?:|mailto:)/i.test(r.href)) return linkMarkdown(text, r.href);
+        if (r.kind === 'strong') return '**' + text + '**';
+        if (r.kind === 'em') return '*' + text + '*';
+        if (r.kind === 'code') return inlineCodeMarkdown(text);
+        return text;
+      });
+    }).join('').replace(/ +/g, ' ')
+      .replace(/ ?\n ?/g, singleLine ? '<br>' : '  \n')
+      .replace(/ ?\uE000 ?/g, singleLine ? ' ' : '\n').trim();
   }
 
   function blocksToMarkdown(blocks, opts) {
@@ -1377,15 +1415,15 @@
         out.push(hdr + '\n\n' + blocksToMarkdown(b.blocks, opts));
       } else if (b.type === 'heading') {
         var hashes = new Array(Math.min(6, Math.max(2, b.level || 2)) + 1).join('#');
-        out.push(hashes + ' ' + b.text);
+        out.push(hashes + ' ' + runsToMarkdown(b.runs, b.text, true));
       } else if (b.type === 'paragraph') {
-        out.push(b.text);
+        out.push(runsToMarkdown(b.runs, b.text));
       } else if (b.type === 'math') {
         out.push('$$\n' + b.tex + '\n$$');
       } else if (b.type === 'code') {
         out.push('```' + (b.lang && b.lang !== 'code' ? b.lang : '') + '\n' + b.text + '\n```');
       } else if (b.type === 'quote') {
-        out.push('> ' + String(b.text || '').replace(/\n/g, '\n> '));
+        out.push('> ' + runsToMarkdown(b.runs, b.text).replace(/\n/g, '\n> '));
       } else if (b.type === 'list') {
         var first = b.start === undefined ? 1 : b.start;
         var lines = (b.items || []).map(function (it, idx) {
@@ -1396,7 +1434,9 @@
       } else if (b.type === 'table' && b.rows && b.rows.length) {
         var tLines = [];
         b.rows.forEach(function (r, idx) {
-          var rowStr = '| ' + r.cells.map(function (c) { return String(c).replace(/\|/g, '\\|'); }).join(' | ') + ' |';
+          var rowStr = '| ' + r.cells.map(function (c, i) {
+            return runsToMarkdown(r.runs && r.runs[i], c, true).replace(/\|/g, '\\|');
+          }).join(' | ') + ' |';
           tLines.push(rowStr);
           if (idx === 0) {
             tLines.push('| ' + r.cells.map(function () { return '---'; }).join(' | ') + ' |');
@@ -1414,7 +1454,7 @@
 
   // An item's text, then its child blocks indented under the marker so Markdown keeps them inside the item.
   function listItemMarkdown(it, width, opts) {
-    var body = it.text || '';
+    var body = runsToMarkdown(it.runs, it.text);
     var child = it.blocks && it.blocks.length ? blocksToMarkdown(it.blocks, opts) : '';
     if (child) {
       var tight = it.blocks[0].type === 'code' || (it.blocks[0].type === 'list' && (!it.blocks[0].ordered || it.blocks[0].start === undefined));
@@ -1443,7 +1483,7 @@
       'generator: "' + generatorName() + '"',
       '---',
       '',
-      '# ' + ((parsed && parsed.title) || 'CleanPrint Export'),
+      '# ' + runsToMarkdown(parsed && parsed.titleRuns, (parsed && parsed.title) || 'CleanPrint Export', true),
       '',
       blocksToMarkdown((parsed && parsed.blocks) || [], opts),
       ''
@@ -1502,6 +1542,7 @@
     var docx = root.__CleanPrintDocx;
     var bytes = docx.buildDocx({
       title: parsed.title || 'CleanPrint Export',
+      titleRuns: parsed.titleRuns,
       meta: [
         [parsed.platform, parsed.url, 'Exported ' + new Date().toISOString().slice(0, 10), generatorName()].filter(Boolean).join(' · ')
       ],
@@ -1516,6 +1557,7 @@
     return {
       id: 'clip_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
       title: src.title,
+      titleRuns: src.titleRuns,
       url: src.url,
       domain: src.domain,
       pageType: src.pageType,
@@ -1547,12 +1589,14 @@
     overlay.appendChild(buildToolbar(parsed));
 
     var dateStr = new Date().toISOString().slice(0, 10);
+    var titleEl = el('h1', { className: 'cp-doc-title' });
+    renderRunsInto(titleEl, parsed.titleRuns, parsed.title);
     var header = el('header', { className: 'cp-doc-header' }, [
       el('div', {
         className: 'cp-doc-kicker',
         textContent: (parsed.pageType === 'ai-chat' ? parsed.platform + ' Conversation Transcript' : parsed.platform + ' · CleanPrint Edition')
       }),
-      el('h1', { className: 'cp-doc-title', textContent: parsed.title }),
+      titleEl,
       el('div', { className: 'cp-doc-meta' }, [
         el('span', { textContent: 'Source: ' + parsed.domain }),
         el('span', { textContent: parsed.wordCount + ' words · ~' + parsed.estPages + ' pg' }),
