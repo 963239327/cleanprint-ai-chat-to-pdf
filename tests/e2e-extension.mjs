@@ -175,6 +175,18 @@ try {
   assert.ok(await studio.locator('.binder-sheet').count() > 0, 'the sample pack renders a binder');
   await studio.click('#btnDocxCombined');
   assert.match(await studio.locator('#studioGateMsg').textContent(), /combined Word file/, 'the combined Word export is Pro');
+  // A queued citation stays a link in the printed binder (#46).
+  await studio.evaluate(() => chrome.storage.local.set({ cleanprint_queue_v1: [{
+    id: 'c46', title: 'Ledger', domain: 'ref.example', platform: 'Web', url: 'https://ref.example/', wordCount: 3, estPages: 1,
+    blocks: [{ type: 'paragraph', text: 'See folio, run npm ci', runs: [
+      { kind: 'text', text: 'See ' }, { kind: 'link', text: 'folio', href: 'https://ref.example/folio-46' },
+      { kind: 'br' }, { kind: 'text', text: 'run ' }, { kind: 'code', text: 'npm ci' }] }],
+  }] }));
+  await studio.locator('.b-para a').waitFor({ timeout: 5000 });
+  if (process.env.CLEANPRINT_SHOT) await studio.locator('.binder-sheet').screenshot({ path: process.env.CLEANPRINT_SHOT });
+  const binderPdf = await studio.pdf({ format: 'A4' });
+  assert.ok(binderPdf.includes('/URI (https://ref.example/folio-46)'), 'the binder PDF keeps the link address');
+  assert.deepEqual(readPdf(binderPdf).lines().map((l) => l.text).filter((t) => /folio|npm/.test(t)), ['See folio', 'run npm ci'], 'the line break prints');
   await studio.close();
 
   const chat = await open(`${local}/app/1`);

@@ -625,6 +625,16 @@ body {
   margin: 0.3em 0 0 1.3em;
 }
 
+.binder-chapter :not(pre) > code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 1px 5px;
+  color: #0f172a;
+}
+
 .b-figure {
   margin: 0.9em 0;
   text-align: center;
@@ -642,6 +652,7 @@ body {
 .binder-sheet.low-ink .b-qa-user,
 .binder-sheet.low-ink .b-qa-assistant,
 .binder-sheet.low-ink .b-quote,
+.binder-sheet.low-ink .binder-chapter :not(pre) > code,
 .binder-sheet.low-ink .b-table th {
   background: #ffffff !important;
   color: #000000 !important;

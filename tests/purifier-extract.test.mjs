@@ -431,6 +431,16 @@ test('Markdown keeps inline styles, including spaces at their edges and backtick
   assert.ok(md.endsWith('\nUse **bold** and *italic*, then `npm ci` or `` `x` ``.\n'), md);
 });
 
+test('Markdown keeps a link inside every bold or italic tag (#44)', () => {
+  const body = ['strong', 'b', 'em', 'i'].map((tag) => `<p><${tag}>See <a href="https://ref.example/${tag}">it</a></${tag}></p>`).join('');
+  const tab = openTab({ body: `<article>${body}</article>` });
+  const md = tab.studio.serializeParsedToMarkdown(clipOf(tab).clip);
+  assert.ok(md.endsWith([
+    '**See** [it](https://ref.example/strong)', '', '**See** [it](https://ref.example/b)', '',
+    '*See* [it](https://ref.example/em)', '', '*See* [it](https://ref.example/i)', '',
+  ].join('\n')), md);
+});
+
 test("Markdown indents an item's blocks under its marker and keeps blank code lines empty (#32)", () => {
   const { serializeParsedToMarkdown } = openTab().studio;
   const md = serializeParsedToMarkdown({

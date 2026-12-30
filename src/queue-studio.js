@@ -139,7 +139,6 @@
     var node = document.createElement(tag);
     if (attrs) {
       Object.keys(attrs).forEach(function (k) {
-        if (attrs[k] === undefined || attrs[k] === null) return;
         if (k === 'className') node.className = attrs[k];
         else if (k === 'textContent') node.textContent = attrs[k];
         else if (k.indexOf('on') === 0 && typeof attrs[k] === 'function') {
@@ -282,6 +281,26 @@
       '@media print { .binder-sheet { padding: ' + sheetPrintPad + ' !important; } }';
   }
 
+  // A clip's inline runs as in the reader; formulas stay LaTeX text, and clips saved without runs keep their plain text.
+  function renderRuns(node, runs, text) {
+    if (!runs || !runs.length) {
+      node.textContent = text || '';
+      return node;
+    }
+    runs.forEach(function (r) {
+      if (r.kind === 'br') {
+        node.appendChild(document.createElement('br'));
+      } else if (r.kind === 'strong' || r.kind === 'em' || r.kind === 'code') {
+        node.appendChild(el(r.kind, { textContent: r.text }));
+      } else if (r.kind === 'link' && /^(https?:|mailto:)/i.test(r.href)) {
+        node.appendChild(el('a', { href: r.href, target: '_blank', rel: 'noopener noreferrer', textContent: r.text }));
+      } else {
+        node.appendChild(document.createTextNode(r.text));
+      }
+    });
+    return node;
+  }
+
   function renderBlocks(blocks) {
     var frag = document.createDocumentFragment();
     (blocks || []).forEach(function (b) {
@@ -296,9 +315,9 @@
         frag.appendChild(box);
       } else if (b.type === 'heading') {
         var lvl = Math.min(4, Math.max(2, b.level || 2));
-        frag.appendChild(el('h' + lvl, { className: 'b-heading', textContent: b.text }));
+        frag.appendChild(renderRuns(el('h' + lvl, { className: 'b-heading' }), b.runs, b.text));
       } else if (b.type === 'paragraph') {
-        frag.appendChild(el('p', { className: 'b-para', textContent: b.text }));
+        frag.appendChild(renderRuns(el('p', { className: 'b-para' }), b.runs, b.text));
       } else if (b.type === 'math') {
         frag.appendChild(el('div', { className: 'b-math', textContent: b.text }));
       } else if (b.type === 'code') {
@@ -311,19 +330,19 @@
         var tbl = el('table', { className: 'b-table' });
         (b.rows || []).forEach(function (r, idx) {
           var tr = document.createElement('tr');
-          (r.cells || []).forEach(function (c) {
-            tr.appendChild(el((r.header || idx === 0) ? 'th' : 'td', { textContent: c }));
+          (r.cells || []).forEach(function (c, i) {
+            tr.appendChild(renderRuns(el((r.header || idx === 0) ? 'th' : 'td'), r.runs && r.runs[i], c));
           });
           tbl.appendChild(tr);
         });
         frag.appendChild(tbl);
       } else if (b.type === 'quote') {
-        frag.appendChild(el('blockquote', { className: 'b-quote', textContent: b.text }));
+        frag.appendChild(renderRuns(el('blockquote', { className: 'b-quote' }), b.runs, b.text));
       } else if (b.type === 'list') {
         var ul = el(b.ordered ? 'ol' : 'ul', { className: 'b-list' });
         if (b.ordered && b.start !== undefined) ul.setAttribute('start', String(b.start));
         (b.items || []).forEach(function (it) {
-          var li = el('li', { textContent: it.text || '' });
+          var li = renderRuns(el('li'), it.runs, it.text);
           if (it.blocks) li.appendChild(renderBlocks(it.blocks));
           ul.appendChild(li);
         });
@@ -488,7 +507,7 @@
             className: 'chapter-badge',
             textContent: t('section') + (idx + 1) + t('sectionEnd') + ' · ' + (clip.platform || t('webArticle'))
           }),
-          el('h2', { className: 'chapter-title', textContent: clip.title }),
+          renderRuns(el('h2', { className: 'chapter-title' }), clip.titleRuns, clip.title),
           el('div', {
             className: 'chapter-source',
             textContent: (clip.domain || '') + (clip.url ? ' — ' + clip.url : '')
@@ -523,6 +542,7 @@
       sections: studioState.clips.map(function (clip) {
         return {
           title: clip.title || t('untitled'),
+          titleRuns: clip.titleRuns,
           meta: [clip.platform, clip.domain, clip.url].filter(Boolean).join(' · '),
           blocks: clip.blocks
         };

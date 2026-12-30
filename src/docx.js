@@ -262,7 +262,7 @@
   }
 
   /**
-   * doc: { title, titleRuns?, meta: [lines under the title], sections: [{ title?, meta?, blocks }] }.
+   * doc: { title, titleRuns?, meta: [lines under the title], sections: [{ title?, titleRuns?, meta?, blocks }] }.
    * A section with a title becomes a Heading 1 with its blocks one level deeper (Queue Studio clips).
    * Returns the .docx file as a Uint8Array.
    */
@@ -275,7 +275,7 @@
       var depth = 0;
       if (section.title) {
         depth = 1;
-        body += para('Heading1', textRun(section.title));
+        body += para('Heading1', inlineXml(ctx, section.titleRuns, section.title));
         if (section.meta) body += para('Subtitle', textRun(section.meta));
       }
       body += blocksXml(ctx, section.blocks, depth);
