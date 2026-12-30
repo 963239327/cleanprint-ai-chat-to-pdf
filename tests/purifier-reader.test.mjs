@@ -383,6 +383,56 @@ test('Export .docx downloads the chat as a Word file named after its title (#24)
   assert.equal(tab.blobs.get(download.href).revoked, true);
 });
 
+test('the reader, Markdown and Word keep links in headings and table cells (#44)', async () => {
+  const body = `<main><div data-message-author-role="assistant"><div class="markdown prose">
+    <h3>From <a href="https://ref.example/ledger">the ledger</a></h3>
+    <table><tr><th>Folio</th><th><a href=" JavaScript:alert(1)">Ships</a></th></tr>
+      <tr><td><strong><a href="/archive/3">A|B</a></strong><br>1871</td><td>12</td></tr></table>
+  </div></div></main>`;
+  const tab = openTab({ url: 'https://chatgpt.com/c/44', body, title: 'Sources' });
+  tab.studio.activate({}, false);
+  const links = [...tab.overlay().querySelectorAll('.cp-heading a, .cp-table a')];
+  assert.deepEqual(links.map((a) => [a.textContent, a.href]), [
+    ['the ledger', 'https://ref.example/ledger'], ['A|B', 'https://chatgpt.com/archive/3'],
+  ]);
+
+  tab.button('Export .md').click();
+  tab.button('Export .docx').click();
+  const md = await tab.blobs.get(tab.downloads[0].href).blob.text();
+  assert.ok(md.endsWith([
+    '### From [the ledger](https://ref.example/ledger)',
+    '',
+    '| Folio | Ships |',
+    '| --- | --- |',
+    '| [A\\|B](https://chatgpt.com/archive/3)<br>1871 | 12 |',
+    '',
+  ].join('\n')), md);
+
+  const doc = readDocx(new Uint8Array(await tab.blobs.get(tab.downloads[1].href).blob.arrayBuffer()));
+  const linked = doc.paragraphs.filter((p) => p.xml.includes('<w:hyperlink'));
+  assert.deepEqual(linked.map((p) => [p.style, p.text]), [['Heading3', 'From the ledger'], ['TableText', 'A|B\n1871']]);
+  const rels = doc.parts['word/_rels/document.xml.rels'];
+  assert.match(rels, /Target="https:\/\/ref.example\/ledger"/);
+  assert.match(rels, /Target="https:\/\/chatgpt.com\/archive\/3"/);
+});
+
+test('a linked H1 used as the document title keeps its link without repeating the heading (#44)', async () => {
+  const tab = openTab({ body: '<article><h1>Read <a href="/ledger">the ledger</a></h1><p>Entries for 1871.</p></article>' });
+  tab.studio.activate({}, false);
+  assert.equal(tab.overlay().querySelector('.cp-doc-title a')?.href, 'https://blog.example/ledger');
+  assert.deepEqual(tab.texts('.cp-heading'), []);
+
+  tab.button('Export .md').click();
+  tab.button('Export .docx').click();
+  const md = await tab.blobs.get(tab.downloads[0].href).blob.text();
+  assert.match(md, /^---\ntitle: "Read the ledger"\n/);
+  assert.ok(md.endsWith('\n# Read [the ledger](https://blog.example/ledger)\n\nEntries for 1871.\n'), md);
+  const doc = readDocx(new Uint8Array(await tab.blobs.get(tab.downloads[1].href).blob.arrayBuffer()));
+  assert.deepEqual(doc.text('Title'), ['Read the ledger']);
+  assert.match(doc.paragraphs[0].xml, /<w:hyperlink /);
+  assert.match(doc.parts['word/_rels/document.xml.rels'], /Target="https:\/\/blog.example\/ledger"/);
+});
+
 test('Export .md keeps images like the reader and Word, in lists too, and drops them when images are hidden (#40)', async () => {
   const body = `<main>
     <div data-message-author-role="user"><div class="whitespace-pre-wrap">Chart the sales.</div></div>
