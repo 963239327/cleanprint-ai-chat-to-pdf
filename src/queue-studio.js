@@ -38,7 +38,7 @@
       prompt: 'PROMPT #', response: 'RESPONSE #',
       defaultTitleShort: 'CleanPrint Research Compendium',
       kicker: 'CLEANPRINT PRO STUDIO · MULTI-TAB VECTOR PDF BINDER',
-      statSources: ' Clipped Sources', statWords: ' Total Words (~', statPages: ' Pages)', statCompiled: 'Compiled: ',
+      statSources: ' Clipped Sources', statWords: ' Total Words', statCompiled: 'Compiled: ',
       emptyTitle: 'Your Multi-Article Print Queue is Ready',
       emptyCopy: 'Open any web article, GitHub README, or ChatGPT / Claude / Copilot conversation and click "+ Clip Tab / Selection", or click "+ Sample Pack" on the left to preview a multi-source binder with automatic Table of Contents.',
       toc: 'Table of Contents', section: 'SECTION ', sectionEnd: '', webArticle: 'WEB ARTICLE',
@@ -62,7 +62,7 @@
       prompt: '提问 #', response: '回答 #',
       defaultTitleShort: 'CleanPrint 研究合集',
       kicker: 'CLEANPRINT PRO 工作室 · 多标签矢量 PDF 合集',
-      statSources: ' 个剪藏来源', statWords: ' 字（约 ', statPages: ' 页）', statCompiled: '编译日期：',
+      statSources: ' 个剪藏来源', statWords: ' 字', statCompiled: '编译日期：',
       emptyTitle: '你的多文章打印队列已就绪',
       emptyCopy: '打开任意网页文章、GitHub README 或 ChatGPT / Claude / Copilot 对话，点“+ 剪藏当前标签页”；或点左侧“+ 示例合集”，预览带自动目录的多来源合集。',
       toc: '目录', section: '第 ', sectionEnd: ' 节', webArticle: '网页文章',
@@ -453,7 +453,6 @@
     var docSub = (document.getElementById('inpDocSubtitle').value || '').trim();
 
     var totalWords = studioState.clips.reduce(function (acc, c) { return acc + (c.wordCount || 0); }, 0);
-    var totalEstPages = Math.max(1, Math.ceil(totalWords / 420));
 
     var cover = el('header', { className: 'binder-cover' }, [
       el('div', { className: 'binder-kicker', textContent: t('kicker') }),
@@ -461,7 +460,7 @@
       docSub ? el('p', { className: 'binder-sub', textContent: docSub }) : null,
       el('div', { className: 'binder-stats' }, [
         el('span', { textContent: studioState.clips.length + t('statSources') }),
-        el('span', { textContent: totalWords + t('statWords') + totalEstPages + t('statPages') }),
+        el('span', { textContent: totalWords + t('statWords') }),
         el('span', { textContent: t('statCompiled') + new Date().toISOString().slice(0, 10) })
       ])
     ]);
@@ -477,7 +476,6 @@
 
     if (studioState.includeToc) {
       var tocList = el('ol', { className: 'toc-list' });
-      var runningPage = 1;
       studioState.clips.forEach(function (clip, idx) {
         var chapId = 'chapter-' + (idx + 1);
         var row = el('li', { className: 'toc-row' }, [
@@ -488,10 +486,9 @@
           }),
           el('span', {
             className: 'toc-meta',
-            textContent: (clip.platform || clip.domain) + ' · ' + (clip.wordCount || 0) + 'w · p.' + runningPage
+            textContent: (clip.platform || clip.domain) + ' · ' + (clip.wordCount || 0) + 'w'
           })
         ]);
-        runningPage += Math.max(1, clip.estPages || 1);
         tocList.appendChild(row);
       });
       sheet.appendChild(el('nav', { className: 'binder-toc', 'aria-label': t('toc') }, [

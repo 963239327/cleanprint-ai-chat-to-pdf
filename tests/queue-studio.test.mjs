@@ -67,7 +67,7 @@ test('an empty queue shows the empty binder and the Pro gate', async () => {
   assert.equal(gateShown(), true);
   assert.deepEqual(texts('.binder-title'), ['CleanPrint Research & AI-Chat Compendium']);
   assert.deepEqual(texts('.binder-sub'), ['Compiled Locally with CleanPrint Studio · Vector Print Edition']);
-  assert.deepEqual(texts('.binder-stats span'), ['0 Clipped Sources', '0 Total Words (~1 Pages)', 'Compiled: 2026-12-06']);
+  assert.deepEqual(texts('.binder-stats span'), ['0 Clipped Sources', '0 Total Words', 'Compiled: 2026-12-06']);
   assert.deepEqual(texts('.empty-state h2'), ['Your Multi-Article Print Queue is Ready']);
   assert.equal(sheet().querySelector('.binder-toc'), null);
 });
@@ -78,7 +78,7 @@ test('the studio follows the popup language: the saved choice, else the browser 
   assert.equal(doc.documentElement.lang, 'zh-CN');
   assert.equal(doc.title, 'CleanPrint Pro — 多文章打印队列与小册子工作室');
   assert.deepEqual(englishWords(doc), []);
-  assert.deepEqual(zh.texts('.binder-stats span'), ['0 个剪藏来源', '0 字（约 1 页）', '编译日期：2026-12-06']);
+  assert.deepEqual(zh.texts('.binder-stats span'), ['0 个剪藏来源', '0 字', '编译日期：2026-12-06']);
   assert.equal(accessibleName(zh.$('inpDocTitle')), '合集标题');
   assert.equal(zh.$('inpDocSubtitle').placeholder, '副标题 / 项目名（可选）');
 
@@ -149,10 +149,10 @@ test('queued clips are compiled into chapters with a table of contents', async (
   assert.deepEqual(texts('.clip-name', $('clipItemsList')), ['1. Clip 1', '2. Clip 2', '3. Clip 3', '4. Clip 4']);
   assert.deepEqual(texts('.clip-sub', $('clipItemsList')), ['Platform 1 · 100 words', 'Platform 2 · 200 words', 'site3.example · 0 words', 'Platform 4 · 400 words']);
 
-  assert.deepEqual(texts('.binder-stats span').slice(0, 2), ['4 Clipped Sources', '700 Total Words (~2 Pages)']);
+  assert.deepEqual(texts('.binder-stats span').slice(0, 2), ['4 Clipped Sources', '700 Total Words']);
   assert.deepEqual(texts('.toc-link'), ['1. Clip 1', '2. Clip 2', '3. Clip 3', '4. Clip 4']);
   assert.deepEqual([...sheet().querySelectorAll('.toc-link')].map((a) => a.getAttribute('href')), ['#chapter-1', '#chapter-2', '#chapter-3', '#chapter-4']);
-  assert.deepEqual(texts('.toc-meta'), ['Platform 1 · 100w · p.1', 'Platform 2 · 200w · p.2', 'site3.example · 0w · p.4', 'Platform 4 · 400w · p.5']);
+  assert.deepEqual(texts('.toc-meta'), ['Platform 1 · 100w', 'Platform 2 · 200w', 'site3.example · 0w', 'Platform 4 · 400w']);
 
   assert.deepEqual([...sheet().querySelectorAll('.binder-chapter')].map((s) => s.id), ['chapter-1', 'chapter-2', 'chapter-3', 'chapter-4']);
   assert.deepEqual(texts('.chapter-badge'), ['SECTION 1 · Platform 1', 'SECTION 2 · Platform 2', 'SECTION 3 · WEB ARTICLE', 'SECTION 4 · Platform 4']);
@@ -295,7 +295,7 @@ test('+ Sample Pack loads two demo clips and Clear empties the queue', async () 
   ]);
   assert.deepEqual(plain(page.window.__CleanPrintQueueStudio.buildSampleClips()), api.data[QUEUE]);
   assert.equal(api.data[QUEUE][0].clippedAt, '2026-12-06T12:30:00.000Z');
-  assert.deepEqual(texts('.toc-meta'), ['ChatGPT · 310w · p.1', 'MDN Docs · 240w · p.2']);
+  assert.deepEqual(texts('.toc-meta'), ['ChatGPT · 310w', 'MDN Docs · 240w']);
   assert.deepEqual(texts('.b-code-head'), ['sql']);
 
   await click('btnClearQueue');
