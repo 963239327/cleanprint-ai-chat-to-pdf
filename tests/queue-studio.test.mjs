@@ -458,7 +458,7 @@ test('the binder and its Word file keep links, styles and line breaks of every c
     titleRuns: [{ kind: 'text', text: 'Read ' }, link('the ledger', 'https://ref.example/ledger')],
     blocks: [
       { type: 'heading', level: 3, text: 'From A', runs: [{ kind: 'text', text: 'From ' }, link('A', 'http://ref.example/a')] },
-      { type: 'paragraph', text: 'x y z $q$ w', runs: [{ kind: 'strong', text: 'x' }, { kind: 'em', text: ' y' }, { kind: 'br' }, { kind: 'code', text: 'z' }, { kind: 'math', text: ' $q$ ', tex: 'q', display: false }, { kind: 'text', text: '<b>w</b>' }] },
+      { type: 'paragraph', text: 'x y z $q$ w', runs: [{ kind: 'strong', text: 'x' }, { kind: 'em', text: ' y' }, { kind: 'br' }, { kind: 'indent', text: '  ' }, { kind: 'code', text: 'z' }, { kind: 'math', text: ' $q$ ', tex: 'q', display: false }, { kind: 'text', text: '<b>w</b>' }] },
       { type: 'quote', text: 'mail or run', runs: [link('mail', 'mailto:me@example.org'), { kind: 'text', text: ' or ' }, link('run', 'javascript:alert(1)')] },
       { type: 'list', ordered: false, items: [{ text: 'B', runs: [link('B', 'https://ref.example/b')] }, { text: 'plain', runs: [] }] },
       { type: 'table', rows: [{ header: true, cells: ['H', 'C'], runs: [null, [link('C', 'https://ref.example/c')]] }, { cells: ['1', '2'] }] },
@@ -469,7 +469,7 @@ test('the binder and its Word file keep links, styles and line breaks of every c
   const a = (text, href) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
   assert.deepEqual(html('.chapter-title'), [`Read ${a('the ledger', 'https://ref.example/ledger')}`]);
   assert.deepEqual(html('.b-heading'), [`From ${a('A', 'http://ref.example/a')}`]);
-  assert.deepEqual(html('.b-para'), ['<strong>x</strong><em> y</em><br><code>z</code> $q$ &lt;b&gt;w&lt;/b&gt;']);
+  assert.deepEqual(html('.b-para'), ['<strong>x</strong><em> y</em><br><span class="b-indent">  </span><code>z</code> $q$ &lt;b&gt;w&lt;/b&gt;']);
   assert.deepEqual(html('.b-quote'), [`${a('mail', 'mailto:me@example.org')} or run`]);
   assert.deepEqual(html('.b-list li'), [a('B', 'https://ref.example/b'), 'plain']);
   assert.deepEqual(html('.b-table th, .b-table td'), ['H', a('C', 'https://ref.example/c'), '1', '2']);

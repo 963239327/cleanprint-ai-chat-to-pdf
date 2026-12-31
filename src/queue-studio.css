@@ -506,6 +506,10 @@ body {
   color: #64748b;
 }
 
+.b-indent {
+  white-space: pre;
+}
+
 .b-para {
   margin: 0 0 0.85em;
   color: #1e293b;

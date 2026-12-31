@@ -342,6 +342,32 @@ test('Export .md downloads the page as Markdown named after its title', async ()
   assert.equal(tab.blobs.get(download.href).revoked, true);
 });
 
+test('a typed prompt keeps its line breaks and indents in the reader, .md and .docx (#53)', async () => {
+  const lines = ['Fix this:', '', 'def add(a):', '    if a:', '        return a', '- keep the name'];
+  const answer = '<div data-message-author-role="assistant"><p>An ordinary\n  paragraph stays\n  one line.</p></div>';
+  const read = async (style, prompt) => {
+    const tab = openTab({ url: 'https://chatgpt.com/c/42', title: 'Fix', body: `<div data-message-author-role="user"><div style="white-space: ${style}">${prompt}</div></div>${answer}` });
+    tab.studio.activate({}, false);
+    const [shown, ordinary] = [...tab.overlay().querySelectorAll('.cp-para')].map((p) => p.innerHTML.replace(/<span class="cp-indent">( +)<\/span>/g, '$1').split('<br>'));
+    tab.button('Export .md').click();
+    tab.button('Export .docx').click();
+    const [md, docx] = tab.downloads.map((d) => tab.blobs.get(d.href).blob);
+    const word = readDocx(new Uint8Array(await docx.arrayBuffer())).text('Normal');
+    return { shown, ordinary, md: await md.text(), word };
+  };
+
+  for (const [style, prompt] of [['pre-wrap', lines.join('\n')], ['break-spaces', lines.join('\n').replace(/ {4}/g, '\t')]]) {
+    const out = await read(style, prompt);
+    assert.deepEqual(out.shown, lines);
+    assert.equal(out.ordinary.length, 1);
+    assert.ok(out.md.includes(`(You)\n\n${lines.join('  \n')}\n\n## Response`), out.md);
+    assert.ok(out.md.includes('An ordinary paragraph stays one line.'));
+    assert.ok(out.word.includes(lines.join('\n')), JSON.stringify(out.word));
+    assert.ok(out.word.includes('An ordinary paragraph stays one line.'));
+  }
+  assert.deepEqual((await read('pre-line', 'One\n    two')).shown, ['One', 'two'], 'pre-line keeps breaks, not indents');
+});
+
 test('pages without a usable title export as cleanprint-export.md', async () => {
   for (const [body, title] of [['<h1>???</h1><p>Body text long enough to read.</p>', 'x'], ['<h1> </h1><p>Body text long enough to read.</p>', '']]) {
     const tab = openTab({ body, title });

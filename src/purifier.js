@@ -221,6 +221,7 @@
   var MATHML_TAGS = /^(math|mrow|mi|mn|mo|ms|mtext|mspace|msub|msup|msubsup|mfrac|msqrt|mroot|mstyle|mpadded|mphantom|menclose|munder|mover|munderover|mtable|mtr|mtd|mmultiscripts|mprescripts|none|merror)$/;
   var MATHML_ATTRS = /^(display|displaystyle|scriptlevel|mathvariant|mathsize|stretchy|symmetric|largeop|movablelimits|accent|accentunder|fence|separator|form|lspace|rspace|minsize|maxsize|linethickness|width|height|depth|voffset|notation|columnalign|rowalign|columnspacing|rowspacing|columnlines|rowlines|frame|framespacing|equalrows|equalcolumns|columnspan|rowspan)$/;
   var DISPLAY_BREAK = '\uE000';
+  var INDENT_SPACE = '\uE001';
 
   function isMathRoot(node) {
     return Boolean(node && node.nodeType === 1 && node.matches(MATH_SELECTOR));
@@ -298,6 +299,21 @@
       .trim();
   }
 
+  // Chats draw a typed prompt as one text node with white-space: pre-wrap, so its line breaks and indents are content (#53).
+  function pushText(runs, text, parent) {
+    var space = /\n/.test(text) ? root.getComputedStyle(parent).whiteSpace : '';
+    if (!/^(pre|break-spaces)/.test(space)) {
+      runs.push({ kind: 'text', text: text });
+      return;
+    }
+    text.split('\n').forEach(function (line, i) {
+      if (i) runs.push({ kind: 'br' });
+      var indent = i ? /^[ \t]*/.exec(line)[0] : '';
+      if (indent && space !== 'pre-line') runs.push({ kind: 'indent', text: indent.replace(/\t/g, '    ') });
+      if (line.length > indent.length) runs.push({ kind: 'text', text: line.slice(indent.length) });
+    });
+  }
+
   function extractInlineRuns(elem) {
     var runs = [];
     /* node:coverage ignore next */ // defensive: always called with an element
@@ -305,7 +321,7 @@
     Array.prototype.forEach.call(elem.childNodes, function (child) {
       if (child.nodeType === 3) {
         var t = child.nodeValue;
-        if (t) runs.push({ kind: 'text', text: t });
+        if (t) pushText(runs, t, elem);
         return;
       }
       var math = isMathRoot(child) ? readMath(child) : null;
@@ -920,6 +936,8 @@
     runs.forEach(function (run) {
       if (run.kind === 'br') {
         targetEl.appendChild(document.createElement('br'));
+      } else if (run.kind === 'indent') {
+        targetEl.appendChild(el('span', { className: 'cp-indent', textContent: run.text }));
       } else if (run.kind === 'math') {
         targetEl.appendChild(renderMath(run, run.display));
       } else if (run.kind === 'code') {
@@ -1159,6 +1177,7 @@
       '#cleanprint-studio-root .cp-heading { color: #0f172a; margin: 1.35em 0 0.45em; line-height: 1.3; break-after: avoid; page-break-after: avoid; }',
       '#cleanprint-studio-root .cp-h2 { font-size: 1.32em; border-bottom: 1px solid #e2e8f0; padding-bottom: 4px; }',
       '#cleanprint-studio-root .cp-h3 { font-size: 1.14em; }',
+      '#cleanprint-studio-root .cp-indent { white-space: pre; }',
       '#cleanprint-studio-root .cp-para { margin: 0 0 0.9em; color: #1e293b; }',
       '#cleanprint-studio-root .cp-list { margin: 0 0 1em 1.35em; padding: 0; }',
       '#cleanprint-studio-root .cp-list li { margin-bottom: 0.35em; }',
@@ -1444,6 +1463,7 @@
     if (!runs || !runs.length) return String(fallback || '');
     return runs.map(function (r) {
       if (r.kind === 'br') return '\n';
+      if (r.kind === 'indent') return r.text.replace(/ /g, INDENT_SPACE);
       if (r.kind === 'math' && r.display) return DISPLAY_BREAK + r.text + DISPLAY_BREAK;
       // Leave edge spaces outside the markers so, for example, " bold " becomes " **bold** ".
       return String(r.text).replace(/\s+/g, ' ').replace(/\S(?:.*\S)?/, function (text) {
@@ -1455,7 +1475,8 @@
       });
     }).join('').replace(/ +/g, ' ')
       .replace(/ ?\n ?/g, singleLine ? '<br>' : '  \n')
-      .replace(/ ?\uE000 ?/g, singleLine ? ' ' : '\n').trim();
+      .replace(/ ?\uE000 ?/g, singleLine ? ' ' : '\n').trim()
+      .replace(/\uE001/g, ' ');
   }
 
   function blocksToMarkdown(blocks, opts) {

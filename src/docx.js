@@ -113,6 +113,7 @@
     var last = runs.length - 1;
     return runs.map(function (r, i) {
       if (r.kind === 'br') return '<w:r><w:br/></w:r>';
+      if (r.kind === 'indent') return textRun(r.text);
       var t = String(r.text).replace(/\s+/g, ' ');
       if (i === 0) t = t.replace(/^ /, '');
       if (i === last) t = t.replace(/ $/, '');

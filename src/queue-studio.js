@@ -290,6 +290,8 @@
     runs.forEach(function (r) {
       if (r.kind === 'br') {
         node.appendChild(document.createElement('br'));
+      } else if (r.kind === 'indent') {
+        node.appendChild(el('span', { className: 'b-indent', textContent: r.text }));
       } else if (r.kind === 'strong' || r.kind === 'em' || r.kind === 'code') {
         node.appendChild(el(r.kind, { textContent: r.text }));
       } else if (r.kind === 'link' && /^(https?:|mailto:)/i.test(r.href)) {
