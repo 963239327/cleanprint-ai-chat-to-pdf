@@ -537,6 +537,7 @@
         if (rows.length) {
           blocks.push({ type: 'table', rows: rows });
         }
+        addPictures([node]);
         return;
       }
 
@@ -545,14 +546,18 @@
         if (qText) {
           blocks.push({ type: 'quote', text: qText, runs: extractInlineRuns(node) });
         }
+        addPictures([node]);
         return;
       }
 
       if (tag === 'ul' || tag === 'ol') {
         var items = [];
-        Array.prototype.forEach.call(node.children, function (li) {
-          if (li.tagName.toLowerCase() !== 'li') return;
-          var item = extractListItem(li);
+        Array.prototype.forEach.call(node.children, function (child) {
+          if (child.tagName.toLowerCase() !== 'li') {
+            addBesideItems(child, items);
+            return;
+          }
+          var item = extractListItem(child);
           if (item) items.push(item);
         });
         if (items.length) {
@@ -605,7 +610,32 @@
             (!role && isShortContent([node], container) && !isCodeLabel(node, leafText))) {
           blocks.push({ type: 'paragraph', text: leafText, runs: extractInlineRuns(node) });
         }
+        addPictures([node]);
       }
+    }
+
+    // The pictures inside text-only wrappers, quotes and tables (#59). Avatars and icons are often large files shown small.
+    function addPictures(nodes) {
+      imagesIn(nodes).forEach(function (img) {
+        for (var n = img; n !== container; n = n.parentElement) {
+          if (isNoiseNode(n)) return;
+        }
+        if ((img.width && img.width < 100) || (img.height && img.height < 60) || isHiddenByPage(img)) return;
+        var last = blocks[blocks.length - 1];
+        // Chats stack blurred copies of one picture.
+        if (last && last.type === 'image' && last.src === (img.currentSrc || img.src)) return;
+        walk(img);
+      });
+    }
+
+    // Browsers draw a list (or anything else) placed between the items under the item before it (#60).
+    function addBesideItems(node, items) {
+      var outer = blocks;
+      var item = items[items.length - 1];
+      if (item) blocks = [];
+      walk(node);
+      if (item && blocks.length) item.blocks = (item.blocks || []).concat(blocks);
+      blocks = outer;
     }
 
     // Walks the blocks of a container and hands each run of loose text between them to `add`, in source order.
@@ -629,9 +659,9 @@
 
     function addLoose(owner, nodes) {
       var text = blockText(inlineWrapper(owner, nodes), true);
-      if (!text || !(isPrompt || isShortContent(nodes, container))) return;
-      if (role === 'assistant' && text.length < leafMinLength) return;
-      blocks.push({ type: 'paragraph', text: text, runs: extractInlineRuns(owner, nodes) });
+      var isContent = isPrompt || (isShortContent(nodes, container) && (!role || text.length >= leafMinLength));
+      if (text && isContent) blocks.push({ type: 'paragraph', text: text, runs: extractInlineRuns(owner, nodes) });
+      addPictures(nodes);
     }
 
     // A list item keeps its own words as text/runs; nested lists, code and paragraphs become item.blocks in source order (#32).

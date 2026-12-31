@@ -160,7 +160,7 @@ test('tables, quotes, lists, headings, rules and images are extracted', () => {
     { type: 'heading', level: 5, text: 'Deep detail' },
     { type: 'table', rows: [{ header: true, cells: ['Mode', 'Readers'] }, { header: false, cells: ['WAL', 'Non blocking'] }] },
     { type: 'quote', text: 'Quoted words', runs: [{ kind: 'text', text: 'Quoted ' }, { kind: 'em', text: 'words' }] },
-    { type: 'list', ordered: false, items: [{ text: 'First point', runs: [{ kind: 'text', text: 'First ' }, { kind: 'strong', text: 'point' }] }] },
+    { type: 'list', ordered: false, items: [{ text: 'First point', runs: [{ kind: 'text', text: 'First ' }, { kind: 'strong', text: 'point' }], blocks: [P('not an item')] }] },
     { type: 'list', ordered: true, items: [{ text: 'Step one', runs: [{ kind: 'text', text: 'Step one' }] }] },
     { type: 'hr' },
     { type: 'image', src: 'https://blog.example/chart.png', alt: 'Sales chart' },
@@ -268,6 +268,40 @@ test('an image in a list item, bare or inside a link, stays under its step', () 
   const image = { type: 'image', src: 'https://blog.example/cap.png', alt: 'Cap' };
   assert.deepEqual(list.items.map((i) => [i.text, i.blocks]), [['Turn the cap', [image]], ['Lift it', [image]]]);
 });
+
+test('a picture in a plain wrapper, a quote or a table is kept in place; avatars, icons and hidden copies are not (#59)', () => {
+  const filler = `<p>${'An ordinary paragraph makes the article long enough. '.repeat(4).trim()}</p>`;
+  const img = (name, attrs = '') => `<img src="https://blog.example/${name}.png" alt="${name}" ${attrs}>`;
+  const read = (html) => blocksOf(`<article>${filler}${html}</article>`).slice(1).map((b) => (b.type === 'image' ? `[${b.alt}]` : b.text ?? b.type));
+  assert.deepEqual(read(`
+    <div>${img('A')}</div><div><a href="/b">${img('B')}</a></div>
+    <div>Loose words here. <a href="/b">${img('C')}</a><p>Next.</p></div>
+    <div>Words beside ${img('D')}</div><blockquote>Quoted ${img('E')}</blockquote>
+    <table><tr><td>${img('F')}</td><td>${img('G')}</td></tr></table>`),
+  ['[A]', '[B]', 'Loose words here.', '[C]', 'Next.', 'Words beside', '[D]', 'Quoted', '[E]', '[F]', '[G]']);
+  assert.deepEqual(read(`
+    <div>${img('avatar', 'width="40" height="40"')}</div><div>${img('strip', 'width="300" height="20"')}</div>
+    <div><span aria-hidden="true">${img('decor')}</span></div><div><span style="display: none">${img('dark')}</span></div>
+    <div>${img('once')}${img('once')}</div>`), ['[once]']);
+});
+
+test('a list placed directly inside a list stays under the item before it (#60)', () => {
+  const md = (body) => {
+    const tab = openTab({ body });
+    return tab.studio.serializeParsedToMarkdown(tab.studio.extractClip(true).clip).split('---\n').pop();
+  };
+  const [list] = blocksOf('<ul><li>One</li><ul><li>Nested item</li><ol><li>Deeper</li></ol></ul><li>Two</li></ul>');
+  assert.deepEqual(list.items.map((i) => i.text), ['One', 'Two']);
+  assert.equal(list.items[0].blocks[0].items[0].text, 'Nested item');
+  assert.equal(list.items[0].blocks[0].items[0].blocks[0].items[0].text, 'Deeper');
+  assert.match(md('<ul><li>One</li><ul><li>Nested item</li></ul><li>Two</li></ul>'), /- One\n+ {2}- Nested item\n+- Two/);
+  assert.deepEqual(blocksOf('<ol><ol><li>Before</li></ol><li>One</li></ol>').map((b) => b.items.map((i) => i.text)), [['Before'], ['One']],
+    'with no item before it, it stands before the list, so the numbers stay right');
+  assert.deepEqual(blocksOf('<ul><li>Step<p>Detail</p></li><ul><li>Sub</li></ul></ul>')[0].items[0].blocks.map((b) => b.type), ['paragraph', 'list']);
+});
+
+const REPLY = 'This reply is long enough to count as a post of its own in a thread, because it explains what happened. '.repeat(2).trim();
+const texts = (blocks) => blocks.map((b) => (b.type === 'heading' ? `# ${b.text}` : b.text ?? b.type));
 
 test('short links, buttons, hidden labels and code captions stay out of the article (#52)', () => {
   const filler = `<p>${'An ordinary paragraph makes the article long enough. '.repeat(4).trim()}</p>`;
