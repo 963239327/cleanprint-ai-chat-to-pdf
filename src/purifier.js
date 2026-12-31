@@ -1067,9 +1067,10 @@
       blocks = parts.length > 1 ? extractPosts(parts) : extractBlocksFromContainer(parts[0]);
       if (info.pageType === 'article') incomplete = hasUnloadedReplies(doc);
       // Use the first H1's runs in the title without repeating the heading in the body.
-      if (blocks.length && blocks[0].type === 'heading' && blocks[0].level === 1 &&
-          blocks[0].text.toLowerCase() === title.toLowerCase()) {
-        titleRuns = blocks.shift().runs;
+      // A picture, date or section name may stand above it (#64).
+      var h1 = blocks.findIndex(function (b) { return b.type === 'heading' && b.level === 1; });
+      if (h1 !== -1 && blocks[h1].text.toLowerCase() === title.toLowerCase()) {
+        titleRuns = blocks.splice(h1, 1)[0].runs;
       }
     }
 

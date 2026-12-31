@@ -293,6 +293,19 @@ test('a picture in a heading follows the heading text; an icon beside it stays o
     <h2>${img('icon', 'width="24" height="24"')} Setup</h2>`), ['[A]', 'heading Title', '[B]', '[C]', 'heading Setup']);
 });
 
+test('the title is not repeated in the body when a picture or a section name stands above the h1 (#64)', () => {
+  const text = `<p>${'An ordinary paragraph makes the article long enough. '.repeat(4).trim()}</p>`;
+  const read = (html) => {
+    const { clip } = clipOf(openTab({ title: 'Site', body: `<article>${html}${text}</article>` }));
+    return [clip.title, ...clip.blocks.slice(0, -1).map((b) => (b.type === 'image' ? `[${b.alt}]` : b.text))];
+  };
+  const picture = '<img src="https://blog.example/a.png" alt="A">';
+  assert.deepEqual(read(`<figure>${picture}</figure><p>News</p><h1>My Title</h1>`), ['My Title', '[A]', 'News']);
+  assert.deepEqual(read(`<h2>${picture}</h2><h1>My Title</h1>`), ['My Title', '[A]']);
+  assert.deepEqual(read('<h2>News</h2><h1>My Title</h1>'), ['My Title', 'News']);
+  assert.deepEqual(read('<h1>My Title</h1><p>Intro</p><h1>My Title</h1>'), ['My Title', 'Intro', 'My Title'], 'only the first one is the title');
+});
+
 test('a list placed directly inside a list stays under the item before it (#60)', () => {
   const md = (body) => {
     const tab = openTab({ body });
