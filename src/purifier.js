@@ -509,6 +509,7 @@
           if (hasMathOrLink(node)) heading.runs = extractInlineRuns(node);
           blocks.push(heading);
         }
+        addPictures([node]);
         return;
       }
 
@@ -619,7 +620,7 @@
       }
     }
 
-    // The pictures inside text-only wrappers, quotes and tables (#59). Avatars and icons are often large files shown small.
+    // The pictures inside text-only wrappers, headings, quotes and tables (#59, #63). Avatars and icons are often large files shown small.
     function addPictures(nodes) {
       imagesIn(nodes).forEach(function (img) {
         for (var n = img; n !== container; n = n.parentElement) {
@@ -1068,9 +1069,10 @@
       blocks = parts.length > 1 ? extractPosts(parts) : extractBlocksFromContainer(parts[0]);
       if (info.pageType === 'article') incomplete = hasUnloadedReplies(doc);
       // Use the first H1's runs in the title without repeating the heading in the body.
-      if (blocks.length && blocks[0].type === 'heading' && blocks[0].level === 1 &&
-          blocks[0].text.toLowerCase() === title.toLowerCase()) {
-        titleRuns = blocks.shift().runs;
+      // A picture, date or section name may stand above it (#64).
+      var h1 = blocks.findIndex(function (b) { return b.type === 'heading' && b.level === 1; });
+      if (h1 !== -1 && blocks[h1].text.toLowerCase() === title.toLowerCase()) {
+        titleRuns = blocks.splice(h1, 1)[0].runs;
       }
     }
 
