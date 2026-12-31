@@ -1,6 +1,6 @@
 /**
  * CleanPrint — which tabs the popup can purify, and the practice chat offered where it cannot (#20).
- * Shared by the popup and the welcome page that opens on first install.
+ * Shared by the popup, Options and the welcome page that opens on first install.
  */
 (function (root) {
   'use strict';
@@ -21,7 +21,18 @@
     return /^(https?|file):/i.test(url);
   }
 
+  // The licence SDK keeps its own copy of the key and re-sends it on every open, so Reset Key must remove that too (#51).
+  function forgetCachedKeys() {
+    try {
+      ['cleanPrintPro', 'allAccessPass'].forEach(function (slot) {
+        root.localStorage.removeItem('craftleaf_gumroad_key_v3_' + slot);
+        root.localStorage.removeItem('craftleaf_license_' + slot);
+      });
+    } catch (_e) { /* localStorage is blocked, so the SDK could not save a key either */ }
+  }
+
   root.CleanPrintPages = {
+    forgetCachedKeys: forgetCachedKeys,
     PRACTICE_URL: PRACTICE_URL,
     isStorePage: isStorePage,
     isScriptableUrl: isScriptableUrl

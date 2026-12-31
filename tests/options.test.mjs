@@ -23,6 +23,7 @@ async function openOptions({ storage = {}, sdk = createSdk(), apiName = 'chrome'
   if (sdk) page.window.CraftLeafSDK = sdk;
   if (language !== undefined) Object.defineProperty(page.window, 'navigator', { value: { language }, configurable: true });
   beforeLoad?.(page);
+  page.load('pages.js');
   page.load('options.js');
   await flush();
   const $ = (id) => page.document.getElementById(id);
@@ -196,6 +197,51 @@ test('Reset Key forgets the licence here and in the SDK cache', async () => {
   assert.equal($('optLicenseStatus').textContent, 'License cleared on this browser profile.');
   assert.equal($('optLicenseStatus').className, 'status-msg');
   assert.deepEqual(licenseUi($), { badge: 'FREE EDITION', pro: false, resetVisible: false });
+});
+
+test('after Reset Key no copy of the key is left and nothing sends it again, with the real licence SDK (#51)', async () => {
+  for (const permalink of ['cleanprint-pro', 'craftleaf-all-access']) {
+    const requests = [];
+    const open = (storage, saved = {}) => openOptions({
+      storage,
+      sdk: null,
+      beforeLoad: ({ window, load }) => {
+        for (const [k, v] of Object.entries(saved)) window.localStorage.setItem(k, v);
+        window.fetch = async (_url, init) => {
+          const sent = Object.fromEntries(new URLSearchParams(String(init.body)));
+          requests.push(sent.license_key);
+          const success = sent.product_permalink === permalink;
+          return { json: async () => ({ success, purchase: { product_id: sent.product_id, permalink } }) };
+        };
+        load('vendor/monetization-config.js');
+        load('vendor/monetization-sdk.js');
+      },
+    });
+    const saved = ({ page }) => Object.fromEntries(Object.entries(page.window.localStorage));
+    const settle = () => flush(20);
+
+    const first = await open({});
+    first.$('optLicenseInput').value = KEY;
+    await first.click('optBtnVerify');
+    await settle();
+    assert.equal(licenseUi(first.$).pro, true);
+    const beforeReset = saved(first);
+    assert.match(JSON.stringify(beforeReset), new RegExp(KEY), 'the SDK keeps its own copy');
+
+    await first.click('optBtnDeactivate');
+    await settle();
+    assert.doesNotMatch(JSON.stringify([saved(first), first.api.data]), new RegExp(KEY));
+
+    requests.length = 0;
+    const reopened = await open(first.api.data, saved(first));
+    await settle();
+    assert.deepEqual(requests, []);
+    assert.equal(licenseUi(reopened.$).pro, false);
+
+    const resetInOldVersion = await open({ [LICENSE]: { unlocked: false } }, beforeReset);
+    await settle();
+    assert.doesNotMatch(JSON.stringify(saved(resetInOldVersion)), new RegExp(KEY), 'a copy left by 1.1.11 goes on the next open');
+  }
 });
 
 test('Reset Key still works when the page may not use localStorage', async () => {

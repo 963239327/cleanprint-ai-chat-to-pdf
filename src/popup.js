@@ -463,6 +463,8 @@
       }
 
       var licObj = stored[LICENSE_KEY];
+      // Up to 1.1.11, Reset Key left the SDK's copy behind (#51).
+      if (licObj && licObj.unlocked === false) root.CleanPrintPages.forgetCachedKeys();
       uiState.isPro = Boolean(sdkUnlocked);
       if (!uiState.isPro && licObj && typeof licObj.key === 'string' && licObj.key.trim().length >= 8 && root.CraftLeafSDK) {
         root.CraftLeafSDK.verifyLicense('cleanPrintPro', licObj.key.trim()).then(function (vRes) {

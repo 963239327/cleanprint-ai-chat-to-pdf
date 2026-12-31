@@ -141,6 +141,8 @@
       document.getElementById('optFontSize').value = String(prefs.fontSize || 12);
 
       var lic = data[LICENSE_KEY];
+      // Up to 1.1.11, Reset Key left the SDK's copy behind (#51).
+      if (lic && lic.unlocked === false) root.CleanPrintPages.forgetCachedKeys();
       if (sdkUnlocked) {
         renderLicenseUi({ unlocked: true, mode: 'gumroad' });
       } else if (lic && typeof lic.key === 'string' && lic.key.trim().length >= 8 && root.CraftLeafSDK) {
@@ -189,10 +191,7 @@
     });
 
     document.getElementById('optBtnDeactivate').addEventListener('click', function () {
-      try {
-        localStorage.removeItem('craftleaf_license_cleanPrintPro');
-        localStorage.removeItem('craftleaf_license_allAccessPass');
-      } catch (_e) {}
+      root.CleanPrintPages.forgetCachedKeys();
       var patch = {};
       patch[LICENSE_KEY] = { unlocked: false };
       storageSet(patch).then(function () {

@@ -689,6 +689,16 @@ test('a chat read only in part shows a warning in the popup (#49)', async () => 
   assert.equal(await warned(`${prompt}<div data-testid="assistant-message"><p>Because.</p></div>`), false);
 });
 
+test('opening the popup removes the key an earlier Reset Key left behind (#51)', async () => {
+  const cache = 'craftleaf_gumroad_key_v3_cleanPrintPro';
+  const left = async (licence) => {
+    const p = await openPopup({ storage: { [LICENSE]: licence }, beforeLoad: ({ popup }) => popup.window.localStorage.setItem(cache, KEY) });
+    return p.popup.window.localStorage.getItem(cache);
+  };
+  assert.equal(await left({ unlocked: false }), null);
+  assert.equal(await left({ key: KEY }), KEY, 'a buyer who did not reset keeps the key');
+});
+
 test('Queue & TOC opens the queue studio and closes the popup', async () => {
   const p = await openPopup();
   await p.click('btnOpenQueue');
