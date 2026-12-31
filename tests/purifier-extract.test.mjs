@@ -290,6 +290,22 @@ test('in a chat, loose prompt text keeps its lines and short answer labels stay 
   assert.deepEqual(answer.blocks.map((b) => b.text), ['Done.', 'This loose sentence belongs to the answer.']);
 });
 
+test('layout tables are read as ordinary blocks, each sentence once; data tables keep their cells (#56)', () => {
+  const once = 'Curiosity is the best guide to what is worth working on.';
+  const nest = (html) => `<table><tr><td>${html}</td></tr></table>`;
+  assert.deepEqual(blocksOf(nest(nest(nest(`<h2>Work</h2>${once}<br><br>See <a href="/n">the notes</a> for more.`)))).map((b) => [b.type, b.text]), [
+    ['heading', 'Work'], ['paragraph', `${once}See the notes for more.`],
+  ]);
+  const data = '<table><tr><th>Part</th><th>Life</th></tr><tr><td>Filter</td><td>90 d</td></tr></table>';
+  const rows = [{ header: true, cells: ['Part', 'Life'] }, { header: false, cells: ['Filter', '90 d'] }];
+  assert.deepEqual(blocksOf(data), [{ type: 'table', rows }]);
+  assert.deepEqual(blocksOf(`<table><tr><td><p>${once}</p></td><td hidden>Skip to the end of this page</td><td>${data}</td></tr></table>`), [P(once), { type: 'table', rows }]);
+
+  const [, answer] = blocksOf(`<div data-message-author-role="user">Show it</div>
+    <div data-message-author-role="assistant">${nest('Yes')}<div>Label</div><p>Done.</p></div>`, { url: 'https://chatgpt.com/c/1' });
+  assert.deepEqual(answer.blocks.map((b) => b.text), ['Yes', 'Done.']);
+});
+
 test('without any usable container the whole body is read', () => {
   const blocks = blocksOf('<span>Just a short line of loose page text here.</span>');
   assert.deepEqual(blocks, [P('Just a short line of loose page text here.')]);

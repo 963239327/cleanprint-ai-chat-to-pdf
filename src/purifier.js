@@ -385,10 +385,16 @@
     return (headerBadge && codeBadge((headerBadge.textContent || '').trim())) || 'code';
   }
 
+  // Rows or cells of this table only: a selector also matches those of the tables inside it (#56).
+  function ownParts(tableNode, selector) {
+    return Array.prototype.filter.call(tableNode.querySelectorAll(selector), function (part) {
+      return part.closest('table') === tableNode;
+    });
+  }
+
   function extractTableData(tableNode) {
     var rows = [];
-    var trList = tableNode.querySelectorAll('tr');
-    Array.prototype.forEach.call(trList, function (tr) {
+    ownParts(tableNode, 'tr').forEach(function (tr) {
       var cells = [];
       var cellRuns = [];
       var isHeader = false;
@@ -512,6 +518,15 @@
       }
 
       if (tag === 'table') {
+        var tableCells = ownParts(node, 'th, td');
+        if (tableCells.length === 1 || node.querySelector('table')) {
+          // A layout table: what its cells hold is read as ordinary blocks (#56).
+          var cellMin = leafMinLength;
+          if (role) leafMinLength = 1;
+          tableCells.forEach(walk);
+          leafMinLength = cellMin;
+          return;
+        }
         var rows = extractTableData(node);
         if (rows.length) {
           blocks.push({ type: 'table', rows: rows });
