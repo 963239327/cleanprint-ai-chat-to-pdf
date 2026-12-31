@@ -147,6 +147,7 @@
       queueLocked: '+ Queue (Pro)',
       unlockHint: 'Unlock Pro in toolbar icon',
       queued: 'Queued ({count})',
+      notSaved: 'Not saved: the queue is out of space. Print or remove a clip first',
       queueFull: 'Queue full (40): remove one in Queue & TOC',
       exportMd: 'Export .md',
       savedMd: 'Saved .md!',
@@ -166,6 +167,7 @@
       queueLocked: '+ 加入队列 (Pro)',
       unlockHint: '请点工具栏里的 CleanPrint 图标解锁 Pro',
       queued: '已加入队列（{count}）',
+      notSaved: '没有保存：队列空间已满，请先打印或移除一条剪藏',
       queueFull: '队列已满（40 条），请先在合并打印台移除一条',
       exportMd: '导出 .md',
       savedMd: '已保存 .md！',
@@ -1447,6 +1449,8 @@
               clipFeedback.textContent = tr('queued').replace('{count}', res.count);
             } else if (res && res.reason === 'queue_full') {
               clipFeedback.textContent = tr('queueFull');
+            } else if (res && res.reason === 'not_saved') {
+              clipFeedback.textContent = tr('notSaved');
             }
           });
         }

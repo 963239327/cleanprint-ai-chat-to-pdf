@@ -33,6 +33,7 @@
     });
   }
 
+  // Resolves to false when the browser did not save, e.g. extension storage is full (#54).
   function storageSet(obj) {
     /* node:coverage ignore next 3 */ // unreachable: only called after storageGet read a licence, so storage exists
     if (!api || !api.storage || !api.storage.local) {
@@ -40,12 +41,12 @@
     }
     return new Promise(function (resolve) {
       try {
-        var maybePromise = api.storage.local.set(obj, function () { resolve(); });
+        var maybePromise = api.storage.local.set(obj, function () { resolve(!(api.runtime && api.runtime.lastError)); });
         if (maybePromise && typeof maybePromise.then === 'function') {
-          maybePromise.then(function () { resolve(); }).catch(function () { resolve(); });
+          maybePromise.then(function () { resolve(true); }).catch(function () { resolve(false); });
         }
       } catch (_err) {
-        resolve();
+        resolve(false);
       }
     });
   }
@@ -83,7 +84,8 @@
       list.push(clip);
       var patch = {};
       patch[QUEUE_KEY] = list;
-      return storageSet(patch).then(function () {
+      return storageSet(patch).then(function (saved) {
+        if (!saved) return { ok: false, reason: 'not_saved', count: list.length - 1 };
         return updateQueueBadge().then(function () {
           return { ok: true, count: list.length };
         });

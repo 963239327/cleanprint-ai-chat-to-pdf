@@ -89,7 +89,7 @@ export function createExtensionApi({ storage = {}, style = 'callback', activeTab
       calls.push(['storage.set', structuredClone(patch)]);
       const style = local.writeStyle ?? local.style;
       const result = answer(runtime, style, undefined, callback);
-      if (style === 'throw' || style === 'reject') return result;
+      if (style === 'throw' || style === 'reject' || style === 'callback-empty') return result;
       const changes = {};
       for (const [k, v] of Object.entries(patch)) {
         changes[k] = { oldValue: data[k], newValue: structuredClone(v) };

@@ -564,9 +564,28 @@ test('storage failures leave an empty, usable studio', async () => {
     const { $, api, click } = await openStudio({ style, storage: { [QUEUE]: [clip(1)] } });
     assert.equal($('lblClipCount').textContent, '0', style);
 
-    api.storage.local.writeStyle = style === 'callback-empty' || style === 'promise-empty' ? 'promise' : style;
+    api.storage.local.writeStyle = 'promise';
     await click('btnLoadSample');
     assert.equal($('lblClipCount').textContent, '2', style);
+  }
+});
+
+test('a change the browser could not store is undone and reported (#54)', async () => {
+  const messages = { en: 'Not saved: the queue is out of space. Print or remove a clip first.', zh: '没有保存：队列空间已满。请先打印或移除一条剪藏。' };
+  for (const [language, style] of [['en', 'throw'], ['zh', 'reject'], ['en', 'callback-empty']]) {
+    const { $, api, click, texts } = await openStudio({ language, sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: [clip(1), clip(2)] } });
+    api.storage.local.writeStyle = style;
+    await click('btnLoadSample');
+    assert.equal($('printStatusHint').textContent, messages[language], style);
+    assert.equal($('lblClipCount').textContent, '2', style);
+    assert.equal(texts('.binder-chapter').length, 2, style);
+    assert.equal(api.data[QUEUE].length, 2, style);
+    assert.deepEqual(callsTo(api, 'runtime.sendMessage'), [], style);
+
+    api.storage.local.writeStyle = 'callback';
+    await click('btnLoadSample');
+    assert.equal($('printStatusHint').textContent, '', style);
+    assert.equal(api.data[QUEUE].length, 4, style);
   }
 });
 

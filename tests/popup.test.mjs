@@ -589,6 +589,19 @@ test('Clip Tab fills the queue to 40, then refuses the 41st clip and keeps every
   assert.equal(corrupted.api.data[QUEUE].length, 1);
 });
 
+test('Clip Tab says so when the browser could not store the clip, and the queue and count stay (#54)', async () => {
+  const messages = { en: 'Not saved: the queue is out of space. Print or remove a clip first.', 'zh-CN': '没有保存：队列空间已满。请先打印或移除一条剪藏。' };
+  for (const [language, style] of [['en', 'throw'], ['zh-CN', 'reject'], ['en', 'callback-empty']]) {
+    const p = await openPopup({ language, sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: [{ id: 'a', blocks: [] }] } });
+    p.api.storage.local.writeStyle = style;
+    await p.click('btnClipTab');
+    assert.deepEqual(p.feedback(), [messages[language], 'feedback-line warn'], style);
+    assert.equal(p.text('queueCountBadge'), '1', style);
+    assert.equal(p.api.data[QUEUE].length, 1, style);
+    assert.deepEqual(callsTo(p.api, 'runtime.sendMessage'), [], style);
+  }
+});
+
 test('Clip Tab explains why nothing was clipped', async () => {
   const free = await openPopup();
   await free.click('btnClipTab');

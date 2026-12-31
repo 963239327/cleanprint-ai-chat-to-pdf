@@ -52,6 +52,7 @@
       addDocx: 'Add at least 1 clip (or click "+ Sample Pack") before exporting.',
       savedDocx1: 'Saved ', savedDocx2: ' clip(s) as one .docx file.',
       confirmClear: 'Remove all {count} clips from the queue? This cannot be undone.',
+      notSaved: 'Not saved: the queue is out of space. Print or remove a clip first.',
       queueFull: 'Queue is full (40 clips). Remove one first; nothing was replaced.'
     },
     zh: {
@@ -76,6 +77,7 @@
       addDocx: '导出前请至少添加 1 条剪藏（或点“+ 示例合集”）。',
       savedDocx1: '已把 ', savedDocx2: ' 条剪藏保存为一个 .docx 文件。',
       confirmClear: '要从队列中移除全部 {count} 条剪藏吗？此操作无法撤销。',
+      notSaved: '没有保存：队列空间已满。请先打印或移除一条剪藏。',
       queueFull: '队列已满（40 条）。请先移除一条；现有内容没有被替换。',
       title: 'CleanPrint Pro — 多文章打印队列与小册子工作室',
       sbTitle: 'CleanPrint 队列工作室',
@@ -177,15 +179,16 @@
     });
   }
 
+  // Resolves to false when the browser did not save, e.g. extension storage is full (#54).
   function storageSet(obj) {
-    if (!api || !api.storage || !api.storage.local) return Promise.resolve();
+    if (!api || !api.storage || !api.storage.local) return Promise.resolve(true);
     return new Promise(function (resolve) {
       try {
-        var p = api.storage.local.set(obj, function () { resolve(); });
+        var p = api.storage.local.set(obj, function () { resolve(!(api.runtime && api.runtime.lastError)); });
         if (p && typeof p.then === 'function') {
-          p.then(function () { resolve(); }).catch(function () { resolve(); });
+          p.then(function () { resolve(true); }).catch(function () { resolve(false); });
         }
-      } catch (_e) { resolve(); }
+      } catch (_e) { resolve(false); }
     });
   }
 
@@ -364,14 +367,32 @@
     return frag;
   }
 
-  function persistClips() {
+  // Shows the new queue at once and goes back to the previous one when it could not be saved (#54).
+  function applyClips(next) {
+    var before = studioState.clips;
+    var hint = document.getElementById('printStatusHint');
     var patch = {};
-    patch[QUEUE_KEY] = studioState.clips;
-    return storageSet(patch).then(function () {
+    patch[QUEUE_KEY] = next;
+    studioState.clips = next;
+    renderAll();
+    return storageSet(patch).then(function (saved) {
+      if (!saved) {
+        studioState.clips = before;
+        renderAll();
+        hint.textContent = t('notSaved');
+        return;
+      }
+      if (hint.textContent === t('notSaved')) hint.textContent = '';
       if (api && api.runtime && api.runtime.sendMessage) {
         api.runtime.sendMessage({ type: 'SYNC_BADGE' });
       }
     });
+  }
+
+  function moveClip(from, to) {
+    var next = studioState.clips.slice();
+    next.splice(to, 0, next.splice(from, 1)[0]);
+    return next;
   }
 
   function renderSidebarQueue() {
@@ -396,11 +417,7 @@
         textContent: '↑',
         onClick: function () {
           if (idx === 0) return;
-          var tmp = studioState.clips[idx - 1];
-          studioState.clips[idx - 1] = studioState.clips[idx];
-          studioState.clips[idx] = tmp;
-          persistClips();
-          renderAll();
+          applyClips(moveClip(idx, idx - 1));
         }
       });
 
@@ -412,11 +429,7 @@
         textContent: '↓',
         onClick: function () {
           if (idx >= studioState.clips.length - 1) return;
-          var tmp = studioState.clips[idx + 1];
-          studioState.clips[idx + 1] = studioState.clips[idx];
-          studioState.clips[idx] = tmp;
-          persistClips();
-          renderAll();
+          applyClips(moveClip(idx, idx + 1));
         }
       });
 
@@ -427,9 +440,7 @@
         'aria-label': t('removeLabel') + (idx + 1) + '. ' + clip.title,
         textContent: '✕',
         onClick: function () {
-          studioState.clips.splice(idx, 1);
-          persistClips();
-          renderAll();
+          applyClips(studioState.clips.filter(function (_c, i) { return i !== idx; }));
         }
       });
 
@@ -669,17 +680,13 @@
         document.getElementById('printStatusHint').textContent = t('queueFull');
         return;
       }
-      studioState.clips = studioState.clips.concat(samples.slice(0, Math.max(0, MAX_QUEUE - studioState.clips.length)));
-      persistClips();
-      renderAll();
+      applyClips(studioState.clips.concat(samples.slice(0, Math.max(0, MAX_QUEUE - studioState.clips.length))));
     });
 
     document.getElementById('btnClearQueue').addEventListener('click', function () {
       var count = studioState.clips.length;
       if (count && !root.confirm(t('confirmClear').replace('{count}', count))) return;
-      studioState.clips = [];
-      persistClips();
-      renderAll();
+      applyClips([]);
     });
 
     document.getElementById('btnStudioUnlock').addEventListener('click', function () {

@@ -71,6 +71,7 @@
       statusAiChat: ' · AI Q&A Ready',
       statusLocal: ' · Local Mode',
       clipFailed: 'Could not extract readable blocks from this tab.',
+      notSaved: 'Not saved: the queue is out of space. Print or remove a clip first.',
       queueFull: 'Queue is full (40 clips). Remove one in Queue & TOC first; nothing was replaced.',
       rateAsk: 'Enjoying CleanPrint? Rate it in the store →',
       rateDismiss: 'Dismiss'
@@ -124,6 +125,7 @@
       statusAiChat: ' · AI 问答已就绪',
       statusLocal: ' · 本地模式',
       clipFailed: '无法从此标签页提取可读内容。',
+      notSaved: '没有保存：队列空间已满。请先打印或移除一条剪藏。',
       queueFull: '队列已满（40 条）。请先在「合并打印台」里移除一条；现有内容没有被替换。',
       rateAsk: '觉得 CleanPrint 好用？去商店给个评分 →',
       rateDismiss: '关闭提示'
@@ -162,16 +164,17 @@
     });
   }
 
+  // Resolves to false when the browser did not save, e.g. extension storage is full (#54).
   function storageSet(obj) {
     if (!api || !api.storage || !api.storage.local) return Promise.resolve();
     return new Promise(function (resolve) {
       try {
-        var p = api.storage.local.set(obj, function () { resolve(); });
+        var p = api.storage.local.set(obj, function () { resolve(!(api.runtime && api.runtime.lastError)); });
         if (p && typeof p.then === 'function') {
-          p.then(function () { resolve(); }).catch(function () { resolve(); });
+          p.then(function () { resolve(true); }).catch(function () { resolve(false); });
         }
       } catch (_e) {
-        resolve();
+        resolve(false);
       }
     });
   }
@@ -613,7 +616,11 @@
           list.push(res.clip);
           var patch = {};
           patch[QUEUE_KEY] = list;
-          storageSet(patch).then(function () {
+          storageSet(patch).then(function (saved) {
+            if (!saved) {
+              showQueueFeedback(t('notSaved'), true);
+              return;
+            }
             uiState.queueCount = list.length;
             document.getElementById('queueCountBadge').textContent = String(list.length);
             showQueueFeedback((res.fromSelection ? t('clippedSelOk') : t('clippedOk')) + list.length, false);

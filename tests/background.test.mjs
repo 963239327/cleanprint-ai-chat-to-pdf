@@ -181,13 +181,18 @@ test('storage read failures count as an empty queue and no licence', async () =>
   }
 });
 
-test('a failing storage write still answers the page instead of leaving it waiting', async () => {
-  for (const style of ['throw', 'reject', 'promise']) {
-    const api = createExtensionApi({ storage: { [LICENSE]: VERIFIED } });
+test('a clip the browser could not store is refused, and the queue and badge stay as they were (#54)', async () => {
+  for (const style of ['throw', 'reject', 'callback-empty']) {
+    const api = createExtensionApi({ storage: { [LICENSE]: VERIFIED, [QUEUE]: clips(4) } });
     const bg = startWorker(api);
     api.storage.local.writeStyle = style;
 
-    assert.deepEqual(plain(await bg.appendClipToQueue(clip(1))), { ok: true, count: 1 }, style);
+    assert.deepEqual(plain(await bg.appendClipToQueue(clip(5))), { ok: false, reason: 'not_saved', count: 4 }, style);
+    assert.deepEqual(badgeTexts(api), [], style);
+    assert.equal(api.data[QUEUE].length, 4, style);
+
+    api.storage.local.writeStyle = 'promise';
+    assert.deepEqual(plain(await bg.appendClipToQueue(clip(5))), { ok: true, count: 5 }, style);
   }
 });
 
