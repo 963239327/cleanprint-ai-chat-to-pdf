@@ -160,7 +160,7 @@ test('tables, quotes, lists, headings, rules and images are extracted', () => {
     { type: 'heading', level: 5, text: 'Deep detail' },
     { type: 'table', rows: [{ header: true, cells: ['Mode', 'Readers'] }, { header: false, cells: ['WAL', 'Non blocking'] }] },
     { type: 'quote', text: 'Quoted words', runs: [{ kind: 'text', text: 'Quoted ' }, { kind: 'em', text: 'words' }] },
-    { type: 'list', ordered: false, items: [{ text: 'First point', runs: [{ kind: 'text', text: 'First ' }, { kind: 'strong', text: 'point' }] }] },
+    { type: 'list', ordered: false, items: [{ text: 'First point', runs: [{ kind: 'text', text: 'First ' }, { kind: 'strong', text: 'point' }], blocks: [P('not an item')] }] },
     { type: 'list', ordered: true, items: [{ text: 'Step one', runs: [{ kind: 'text', text: 'Step one' }] }] },
     { type: 'hr' },
     { type: 'image', src: 'https://blog.example/chart.png', alt: 'Sales chart' },
@@ -267,6 +267,85 @@ test('an image in a list item, bare or inside a link, stays under its step', () 
   const [list] = blocksOf(`<ul><li>Turn the cap <a href="/big">${img}</a></li><li>Lift it ${img}</li></ul>`);
   const image = { type: 'image', src: 'https://blog.example/cap.png', alt: 'Cap' };
   assert.deepEqual(list.items.map((i) => [i.text, i.blocks]), [['Turn the cap', [image]], ['Lift it', [image]]]);
+});
+
+test('a picture in a plain wrapper, a quote or a table is kept in place; avatars, icons and hidden copies are not (#59)', () => {
+  const filler = `<p>${'An ordinary paragraph makes the article long enough. '.repeat(4).trim()}</p>`;
+  const img = (name, attrs = '') => `<img src="https://blog.example/${name}.png" alt="${name}" ${attrs}>`;
+  const read = (html) => blocksOf(`<article>${filler}${html}</article>`).slice(1).map((b) => (b.type === 'image' ? `[${b.alt}]` : b.text ?? b.type));
+  assert.deepEqual(read(`
+    <div>${img('A')}</div><div><a href="/b">${img('B')}</a></div>
+    <div>Loose words here. <a href="/b">${img('C')}</a><p>Next.</p></div>
+    <div>Words beside ${img('D')}</div><blockquote>Quoted ${img('E')}</blockquote>
+    <table><tr><td>${img('F')}</td><td>${img('G')}</td></tr></table>`),
+  ['[A]', '[B]', 'Loose words here.', '[C]', 'Next.', 'Words beside', '[D]', 'Quoted', '[E]', '[F]', '[G]']);
+  assert.deepEqual(read(`
+    <div>${img('avatar', 'width="40" height="40"')}</div><div>${img('strip', 'width="300" height="20"')}</div>
+    <div><span aria-hidden="true">${img('decor')}</span></div><div><span style="display: none">${img('dark')}</span></div>
+    <div>${img('once')}${img('once')}</div>`), ['[once]']);
+});
+
+test('a list placed directly inside a list stays under the item before it (#60)', () => {
+  const md = (body) => {
+    const tab = openTab({ body });
+    return tab.studio.serializeParsedToMarkdown(tab.studio.extractClip(true).clip).split('---\n').pop();
+  };
+  const [list] = blocksOf('<ul><li>One</li><ul><li>Nested item</li><ol><li>Deeper</li></ol></ul><li>Two</li></ul>');
+  assert.deepEqual(list.items.map((i) => i.text), ['One', 'Two']);
+  assert.equal(list.items[0].blocks[0].items[0].text, 'Nested item');
+  assert.equal(list.items[0].blocks[0].items[0].blocks[0].items[0].text, 'Deeper');
+  assert.match(md('<ul><li>One</li><ul><li>Nested item</li></ul><li>Two</li></ul>'), /- One\n+ {2}- Nested item\n+- Two/);
+  assert.deepEqual(blocksOf('<ol><ol><li>Before</li></ol><li>One</li></ol>').map((b) => b.items.map((i) => i.text)), [['Before'], ['One']],
+    'with no item before it, it stands before the list, so the numbers stay right');
+  assert.deepEqual(blocksOf('<ul><li>Step<p>Detail</p></li><ul><li>Sub</li></ul></ul>')[0].items[0].blocks.map((b) => b.type), ['paragraph', 'list']);
+});
+
+const REPLY = 'This reply is long enough to count as a post of its own in a thread, because it explains what happened. '.repeat(2).trim();
+const texts = (blocks) => blocks.map((b) => (b.type === 'heading' ? `# ${b.text}` : b.text ?? b.type));
+
+test('a GitHub or Hacker News thread is read post by post, with authors, and says when replies are not loaded (#55)', () => {
+  const post = (author, body) => `<li><div><h3 class="sr-only">x commented</h3><a data-hovercard-type="user"><img alt=""></a><a data-hovercard-type="user">${'long bio '.repeat(9)}</a><a data-testid="avatar-link">${author}</a></div>
+    <div><div class="markdown-body"><div class="markdown-body">${body}</div></div></div></li>`;
+  const body = `<main><h1>Bug</h1><div><a data-testid="issue-body-header-author">ann</a><div class="markdown-body"><p>It broke.</p></div></div>
+    <ul>${post('Bo (bo)', '<p>+1</p>')}${post('Cy (cy)', `<p>${REPLY}</p>`)}</ul>
+    <form><div class="markdown-body">Nothing to preview</div></form><div style="display: none"><div class="markdown-body">Old draft</div></div></main>`;
+  const tab = openTab({ url: 'https://github.com/o/r/issues/1', body: `<div>${body}</div>` });
+  assert.deepEqual(texts(clipOf(tab).clip.blocks), ['# ann', 'It broke.', '# Bo (bo)', '+1', '# Cy (cy)', REPLY]);
+  assert.equal(tab.studio.getStatus().incomplete, false);
+
+  const partial = openTab({ url: 'https://github.com/o/r/issues/1', body: `${body}<span data-testid="issue-timeline-load-more-count-load-top">356</span>` });
+  assert.equal(partial.studio.getStatus().incomplete, true, 'known before the reader opens');
+  partial.studio.activate();
+  assert.ok(partial.document.querySelector('.cp-notice'));
+  assert.deepEqual(texts(clipOf(partial).clip.blocks), texts(clipOf(tab).clip.blocks), 'the open reader is not a post');
+
+  const comment = (author, text) => `<tr><td><span class="comhead"><a href="user?id=${author}">${author}</a></span><div class="comment"><div class="commtext c00">${text}</div><div class="reply"><p><a>reply</a></p></div></div></td></tr>`;
+  assert.deepEqual(texts(blocksOf(`<table class="fatitem"><tr><td><a class="hnuser">asker</a><div class="toptext">How do you do it?</div></td></tr></table>
+    <table>${comment('dee', `Lead<p>${REPLY}</p>`)}${comment('eve', 'Agreed.')}</table>`)), ['# asker', 'How do you do it?', '# dee', 'Lead', REPLY, '# eve', 'Agreed.']);
+});
+
+test('a Discourse topic says when only some of its posts are in the page (#55)', () => {
+  const topic = (scroller) => openTab({ body: `${scroller}${`<div class="topic-post"><article class="boxed onscreen-post"><a class="username">ann</a><p>${REPLY}</p></article></div>`.repeat(2)}` }).studio.getStatus().incomplete;
+  assert.equal(topic('<div class="timeline-replies">1 / 1,050</div>'), true);
+  assert.equal(topic('<div id="topic-progress">1/2</div>'), false);
+});
+
+test('a book whose paragraphs lie straight in the body is read whole, not just its longest box (#55)', () => {
+  const chapter = `<p>${REPLY}</p>`;
+  assert.deepEqual(texts(blocksOf(`${chapter.repeat(3)}<div><p>${REPLY}</p><p>Yours, etc.</p></div>${chapter}`)), [REPLY, REPLY, REPLY, REPLY, 'Yours, etc.', REPLY]);
+});
+
+test('comment lists and article posts are joined; related stories and teaser cards stay out (#55)', () => {
+  const two = `<p>${REPLY}</p><p>Second paragraph.</p>`;
+  assert.deepEqual(texts(blocksOf(`<div class="c-1">${two}</div><div class="c-2">${two}</div><div class="c-3"><p>Short one.</p></div><div class="foot"><p>${REPLY}</p><p>x</p></div>`)),
+    [REPLY, 'Second paragraph.', 'hr', REPLY, 'Second paragraph.', 'hr', 'Short one.']);
+  assert.deepEqual(texts(blocksOf(`<main><article class="post a"><b class="username">ann</b><p>${REPLY}</p></article><article class="post b"><p>${REPLY}</p></article><article class="post"><p>ok</p></article></main>`)),
+    ['# ann', REPLY, 'hr', REPLY, 'hr', 'ok']);
+  const story = `<article><h2>Story</h2>${two}</article>`;
+  const only = ['# Story', REPLY, 'Second paragraph.'];
+  assert.deepEqual(texts(blocksOf(`<main>${story}${'<article><h3><a href="/n">Next</a></h3><p>Teaser.</p></article>'.repeat(3)}</main>`)), only);
+  assert.deepEqual(texts(blocksOf(`<main>${story}${'<article><a href="/n">Next</a><p>Teaser.</p></article>'.repeat(3)}</main>`)), only);
+  assert.deepEqual(texts(blocksOf(`<main>${story}${story}</main>`)), only, 'an endless feed of stories');
 });
 
 test('short links, buttons, hidden labels and code captions stay out of the article (#52)', () => {
