@@ -90,7 +90,7 @@ Want to preview how CleanPrint formats AI conversations, Eco Low-Ink mode, and m
 ```text
 Live SPA DOM (ChatGPT / Claude / Docs)
   │
-  ├─ 1. Platform & Turn Detector (`[data-message-author-role]`, `.font-claude-message`, density fallback)
+  ├─ 1. Platform & Turn Detector (`[data-message-author-role]`, `[data-user-message-bubble]`, `.font-claude-response`, `.ds-message`, density fallback)
   ├─ 2. Safe Block AST Extractor (Headings, Inline Runs, Code + Lang, Tables, Lists, Quotes, Figures)
   ├─ 3. Zero-innerHTML Renderer (`document.createElement` + `textContent` only — strict CSP compliant)
   └─ 4. Scoped Print Stylesheet (`html.cleanprint-studio-active body > *:not(#cleanprint-studio-root) { display: none }`)

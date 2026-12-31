@@ -147,7 +147,8 @@
       exportDocx: 'Export .docx',
       savedDocx: 'Saved .docx!',
       print: 'Print / Save Vector PDF',
-      exit: 'Exit Reader'
+      exit: 'Exit Reader',
+      incomplete: 'Part of this conversation could not be read. Compare it with the page before you save or print it.'
     },
     zh: {
       toolbar: 'CleanPrint 控制栏',
@@ -165,7 +166,8 @@
       exportDocx: '导出 .docx',
       savedDocx: '已保存 .docx！',
       print: '打印 / 导出矢量 PDF',
-      exit: '退出阅读模式'
+      exit: '退出阅读模式',
+      incomplete: '这段对话有一部分没能读取，保存或打印前请和原网页核对。'
     }
   };
 
@@ -414,9 +416,10 @@
     return out;
   }
 
-  function extractBlocksFromContainer(container) {
+  // `isPrompt`: everything in a chat prompt is content, so short lines stay and inline-only text is one paragraph (#49).
+  function extractBlocksFromContainer(container, isPrompt) {
     var blocks = [];
-    var leafMinLength = 28;
+    var leafMinLength = isPrompt ? 1 : 28;
     if (!container) return blocks;
 
     function walk(node) {
@@ -598,6 +601,13 @@
       return blocks.length > start;
     }
 
+    if (isPrompt && !Array.prototype.some.call(container.children, isBlockChild)) {
+      var promptText = blockText(container, true);
+      if (promptText) blocks.push({ type: 'paragraph', text: promptText, runs: extractInlineRuns(container) });
+      imagesIn([container]).forEach(walk);
+      return blocks;
+    }
+
     Array.prototype.forEach.call(container.children, function (child) {
       walk(child);
     });
@@ -614,6 +624,32 @@
     return blocks;
   }
 
+  // One message each, however its inside is marked up: the outermost match is the turn (#49).
+  var CHATGPT_MESSAGES = '[data-user-message-bubble], [data-response-body], [data-chatgpt-selection-message-id]';
+  var WHOLE_MESSAGES = CHATGPT_MESSAGES + ', [data-testid="assistant-message"], .font-claude-response, .ds-message';
+
+  function isUserMessage(node) {
+    if (node.matches('.ds-message')) {
+      return Boolean(node.querySelector('.ds-collapsible-text')) &&
+        !node.querySelector('.ds-markdown, .ds-assistant-message-main-content, .ds-think-content');
+    }
+    return node.matches('[data-user-message-bubble]');
+  }
+
+  // ChatGPT keeps chats opened earlier in the tab under a display: none ancestor. The reader hides the body's own children too.
+  function isHiddenByPage(node) {
+    for (var n = node; n && n.parentElement && n.parentElement !== document.body; n = n.parentElement) {
+      if (root.getComputedStyle(n).display === 'none') return true;
+    }
+    return false;
+  }
+
+  function isIncompleteChat(turns) {
+    return !['user', 'assistant'].every(function (role) {
+      return turns.some(function (t) { return t.role === role; });
+    });
+  }
+
   function extractAiChatTurns(doc, platformName) {
     var turns = [];
 
@@ -623,7 +659,7 @@
       Array.prototype.forEach.call(roleNodes, function (node) {
         var roleAttr = (node.getAttribute('data-message-author-role') || '').toLowerCase();
         if (roleAttr !== 'user' && roleAttr !== 'assistant') return;
-        var turnBlocks = extractBlocksFromContainer(node);
+        var turnBlocks = extractBlocksFromContainer(node, roleAttr === 'user');
         if (!turnBlocks.length) {
           var txt = (node.textContent || '').trim();
           /* node:coverage ignore next */ // unreachable: extractBlocksFromContainer already turns any text into a paragraph
@@ -642,10 +678,13 @@
 
     // 2. Claude / Copilot / Gemini / DeepSeek / Perplexity turn selectors
     var combinedTurnNodes = doc.querySelectorAll(
-      '[data-testid="user-message"], .font-claude-message, [data-content="user-message"], [data-content="ai-message"], user-query, model-response, message-content, .copilot-chat-message, .ds-markdown, [class*="ds-chat-message" i], [data-testid*="query" i], [data-testid*="answer" i]'
+      WHOLE_MESSAGES + ', [data-testid="user-message"], .font-claude-message, [data-content="user-message"], [data-content="ai-message"], user-query, model-response, message-content, .copilot-chat-message, .ds-markdown, [class*="ds-chat-message" i], [data-testid*="query" i], [data-testid*="answer" i]'
     );
     if (combinedTurnNodes.length >= 1) {
-      var turnNodeList = Array.prototype.slice.call(combinedTurnNodes);
+      var turnNodeList = Array.prototype.filter.call(combinedTurnNodes, function (node) {
+        if (node.parentElement.closest(WHOLE_MESSAGES)) return false;
+        return !node.matches(CHATGPT_MESSAGES) || !isHiddenByPage(node);
+      });
       var isUserTurnNode = function (node) {
         /* node:coverage ignore next */ // defensive: an element always has a tag name
         var testId = (node.getAttribute('data-testid') || node.getAttribute('data-content') || node.tagName || '').toLowerCase();
@@ -653,16 +692,17 @@
         return testId.indexOf('user') !== -1 || testId.indexOf('query') !== -1 || cls.indexOf('user') !== -1 || cls.indexOf('query') !== -1;
       };
       turnNodeList.forEach(function (node) {
-        // Gemini nests <message-content> inside <model-response>: keep only the innermost match, so a turn is read once,
+        // Elsewhere, Gemini nests <message-content> inside <model-response>: keep only the innermost match, so a turn is read once,
         // and let an enclosing prompt wrapper still mark it as the user's.
-        var hasInnerTurn = turnNodeList.some(function (other) {
+        var isWhole = node.matches(WHOLE_MESSAGES);
+        var hasInnerTurn = !isWhole && turnNodeList.some(function (other) {
           return other !== node && node.contains(other);
         });
         if (hasInnerTurn) return;
-        var isUser = turnNodeList.some(function (other) {
+        var isUser = isWhole ? isUserMessage(node) : turnNodeList.some(function (other) {
           return other.contains(node) && isUserTurnNode(other);
         });
-        var turnBlocks = extractBlocksFromContainer(node);
+        var turnBlocks = extractBlocksFromContainer(node, isUser);
         if (!turnBlocks.length) {
           var txt = (node.textContent || '').trim();
           /* node:coverage ignore next */ // unreachable: extractBlocksFromContainer already turns any text into a paragraph
@@ -774,6 +814,7 @@
     var titleRuns;
     var clutterCount = countClutterNodes(doc);
     var blocks = [];
+    var incomplete = false;
 
     // Check user selection if requested (for targeted Pro clipping)
     if (preferSelection && root.getSelection) {
@@ -805,6 +846,7 @@
 
     if (info.pageType === 'ai-chat') {
       var turns = extractAiChatTurns(doc, info.platform);
+      incomplete = isIncompleteChat(turns);
       if (turns.length) {
         blocks = turns.map(function (t, idx) {
           return {
@@ -841,6 +883,7 @@
       wordCount: words,
       estPages: Math.max(1, Math.ceil(words / 420)),
       blocks: blocks,
+      incomplete: incomplete,
       fromSelection: false
     };
   }
@@ -1074,6 +1117,10 @@
       '  #cleanprint-studio-root .cp-toolbar { gap: 5px; padding: 6px 8px; }',
       '  #cleanprint-studio-root .cp-tb-btn { padding: 4px 8px; }',
       '}',
+      '#cleanprint-studio-root .cp-notice {',
+      '  max-width: 816px; margin: 0 auto 16px; padding: 10px 14px; border: 1px solid #f59e0b; border-radius: 10px;',
+      '  background: #fffbeb; color: #78350f; font-size: 14px; font-weight: 600; line-height: 1.45;',
+      '}',
       '#cleanprint-studio-root .cp-sheet {',
       '  max-width: 816px; margin: 0 auto; background: #ffffff; color: #111827;',
       '  padding: 46px 54px; border-radius: 12px; box-shadow: 0 12px 36px rgba(15, 23, 42, 0.12);',
@@ -1190,7 +1237,7 @@
       '    background: #ffffff !important;',
       '  }',
       '  #cleanprint-studio-root { padding: 0 !important; min-height: 0 !important; }',
-      '  #cleanprint-studio-root .cp-toolbar { display: none !important; }',
+      '  #cleanprint-studio-root .cp-toolbar, #cleanprint-studio-root .cp-notice { display: none !important; }',
       '  #cleanprint-studio-root .cp-sheet {',
       '    max-width: 100% !important; width: 100% !important; box-shadow: none !important; border-radius: 0 !important;',
       '    padding: ' + (settings.removeHeaderFooter ? '14mm 15mm' : '0') + ' !important;',
@@ -1591,6 +1638,9 @@
 
     var overlay = el('div', { id: 'cleanprint-studio-root' });
     overlay.appendChild(buildToolbar(parsed));
+    if (parsed.incomplete) {
+      overlay.appendChild(el('p', { className: 'cp-notice', role: 'status', 'data-cp-i18n': 'incomplete', textContent: tr('incomplete') }));
+    }
 
     var dateStr = new Date().toISOString().slice(0, 10);
     var titleEl = el('h1', { className: 'cp-doc-title' });
@@ -1693,12 +1743,16 @@
     }
     var info = detectPlatform(document.location, document);
     var parsed = state.lastParsed;
+    // Checked before the reader opens too: Instant Print and Clip Tab never show its notice (#49).
+    var incomplete = state.active ? parsed.incomplete
+      : info.pageType === 'ai-chat' && isIncompleteChat(extractAiChatTurns(document, info.platform));
     var clutter = parsed ? parsed.clutterRemoved : countClutterNodes(document);
     var words = parsed ? parsed.wordCount : Math.max(80, Math.round(((document.body && document.body.innerText) || '').length / 6));
     return {
       active: state.active,
       pageType: info.pageType,
       platform: info.platform,
+      incomplete: incomplete,
       clutterRemoved: Math.max(4, clutter),
       wordCount: words,
       estPages: Math.max(1, Math.ceil(words / 420)),

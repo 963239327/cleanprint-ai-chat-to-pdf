@@ -63,6 +63,7 @@
       clippedOk: 'Clipped to Print Queue! Total items: ',
       clippedSelOk: 'Clipped highlighted selection! Total items: ',
       keyValidMsg: 'Pro Studio Unlocked! Lifetime features active.',
+      chatIncomplete: 'Part of this conversation could not be read. Compare the result with the page.',
       keyInvalidMsg: 'Invalid or refunded Gumroad License Key (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX).',
       licenseKeyLabel: 'Gumroad License Key',
       statusIdle: '100% Local · Zero Tracking',
@@ -114,6 +115,7 @@
       clippedOk: '已加入合并打印队列！当前共 ',
       clippedSelOk: '已截取选中内容入队！当前共 ',
       keyValidMsg: 'Pro 专业版已永久激活！全部高级功能已解锁。',
+      chatIncomplete: '这段对话有一部分没能读取，请把结果和原网页核对。',
       keyInvalidMsg: 'Gumroad 激活密钥无效或已退款，请核对订单回执上的 License Key',
       licenseKeyLabel: 'Gumroad 激活密钥',
       statusIdle: '100% 本地处理 · 零跟踪',
@@ -362,6 +364,7 @@
     }
 
     uiState.lastStatus = status;
+    document.getElementById('chatIncomplete').classList.toggle('hidden', !status.incomplete);
     renderStatusLine(status);
     document.getElementById('metricClutter').textContent = String(status.clutterRemoved || 6);
     document.getElementById('metricInk').textContent = '~' + String(status.inkSavedPct || (uiState.settings.lowInk ? 58 : 28)) + '%';

@@ -679,6 +679,16 @@ test('Unlock rejects empty, unknown and unverifiable keys', async () => {
   assert.equal(noSdk.text('licenseMsg'), 'Gumroad 激活密钥无效或已退款，请核对订单回执上的 License Key');
 });
 
+test('a chat read only in part shows a warning in the popup (#49)', async () => {
+  const warned = async (tabBody) => {
+    const p = await openPopup({ tab: { id: 7, url: 'https://claude.ai/chat/1' }, tabBody });
+    return !p.$('chatIncomplete').classList.contains('hidden');
+  };
+  const prompt = '<div data-testid="user-message">Why?</div>';
+  assert.equal(await warned(prompt), true);
+  assert.equal(await warned(`${prompt}<div data-testid="assistant-message"><p>Because.</p></div>`), false);
+});
+
 test('Queue & TOC opens the queue studio and closes the popup', async () => {
   const p = await openPopup();
   await p.click('btnOpenQueue');

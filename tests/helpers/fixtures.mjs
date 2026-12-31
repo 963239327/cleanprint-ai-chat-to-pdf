@@ -13,6 +13,46 @@ export const ARTICLE = `
   <footer>© 2026 Example Blog</footer>`;
 
 /** A ChatGPT conversation: turns carry data-message-author-role. */
+/** The markup other maintained extensions document for these sites in late 2026, and the turns it holds (#49). */
+export const CURRENT_CHATS = {
+  ChatGPT: {
+    url: 'https://chatgpt.com/c/42',
+    body: `<main>
+      <div style="display: none"><div><div data-user-message-bubble><div>Chat opened earlier</div></div></div></div>
+      <div data-turn-key="1"><h5>You said:</h5><div data-user-message-bubble><div>What is WAL?</div></div></div>
+      <div data-turn-key="2"><h5>ChatGPT said:</h5><div data-chatgpt-selection-message-id="a1"><div data-response-body><p>A write-ahead log.</p><p>Readers keep going.</p></div></div></div>
+      <div data-turn-key="3"><h5>You said:</h5><div data-user-message-bubble>How do I <b>turn it on</b>?</div></div>
+      <div data-turn-key="4"><h5>ChatGPT said:</h5><div data-chatgpt-selection-message-id="a2"><pre><code>PRAGMA journal_mode = WAL;</code></pre></div></div>
+      <div data-turn-key="5"><h5>You said:</h5><div data-user-message-bubble><p>Thanks</p><p>Bye</p></div></div>
+      <div data-turn-key="6"><h5>ChatGPT said:</h5><div data-chatgpt-selection-message-id="a3"><p>You are welcome.</p></div></div>
+    </main>`,
+    turns: [
+      ['user', 'What is WAL?'], ['assistant', 'A write-ahead log.|Readers keep going.'],
+      ['user', 'How do I turn it on?'], ['assistant', 'PRAGMA journal_mode = WAL;'],
+      ['user', 'Thanks|Bye'], ['assistant', 'You are welcome.'],
+    ],
+  },
+  'Claude (assistant-message)': {
+    url: 'https://claude.ai/chat/1',
+    body: `<main><div data-testid="user-message"><p>Why?</p></div>
+      <div data-testid="assistant-message"><div class="font-claude-response"><p>Because WAL appends.</p><p>It syncs less.</p></div></div></main>`,
+    turns: [['user', 'Why?'], ['assistant', 'Because WAL appends.|It syncs less.']],
+  },
+  'Claude (font-claude-response)': {
+    url: 'https://claude.ai/chat/2',
+    body: `<main><div data-testid="user-message"><p>Why?</p></div>
+      <div class="font-claude-response"><p>Because WAL appends.</p></div></main>`,
+    turns: [['user', 'Why?'], ['assistant', 'Because WAL appends.']],
+  },
+  DeepSeek: {
+    url: 'https://chat.deepseek.com/a/chat/s/1',
+    body: `<main><div class="ds-message"><div class="ds-collapsible-text">Hi there</div></div>
+      <div class="ds-message"><div class="ds-think-content"><div class="ds-markdown"><p>The user greets me.</p></div></div>
+        <div class="ds-assistant-message-main-content ds-markdown"><p>Hello! Ask me anything.</p></div></div></main>`,
+    turns: [['user', 'Hi there'], ['assistant', 'The user greets me.|Hello! Ask me anything.']],
+  },
+};
+
 export const CHATGPT = `
   <nav>Chats</nav>
   <main>

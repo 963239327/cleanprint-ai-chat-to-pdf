@@ -3,7 +3,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPage, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
 import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
-import { ARTICLE, CHATGPT, MATH_CHAT, NESTED_LIST_CHAT } from './helpers/fixtures.mjs';
+import { ARTICLE, CHATGPT, CURRENT_CHATS, MATH_CHAT, NESTED_LIST_CHAT } from './helpers/fixtures.mjs';
 import { readDocx } from './helpers/docx.mjs';
 
 const pages = [];
@@ -609,6 +609,31 @@ test('getStatus estimates the page before the reader opens and reports the parse
 
   const after = plain(tab.studio.activate({}, false));
   assert.equal(after.wordCount, tab.studio.extractClip(true).clip.wordCount);
+});
+
+test('a chat read only in part says so in the popup status and above the sheet, never in print (#49)', () => {
+  const url = 'https://claude.ai/chat/1';
+  const oneSided = [
+    '<div data-testid="user-message">Where is my answer?</div>',
+    '<div class="font-claude-response"><p>An answer without its prompt.</p></div>',
+    `<article>${'<p>Chat text in markup CleanPrint does not know.</p>'.repeat(4)}</article>`,
+  ];
+  for (const body of oneSided) {
+    const tab = openTab({ url, body });
+    assert.equal(tab.studio.getStatus().incomplete, true, 'known before the reader opens');
+    tab.studio.activate({ lang: 'zh' }, false);
+    assert.equal(tab.studio.getStatus().incomplete, true);
+    assert.deepEqual(tab.texts('.cp-notice'), ['这段对话有一部分没能读取，保存或打印前请和原网页核对。']);
+    tab.studio.updateSettings({ lang: 'en' }, false);
+    assert.deepEqual(tab.texts('.cp-notice'), ['Part of this conversation could not be read. Compare it with the page before you save or print it.']);
+    assert.match(tab.style().slice(tab.style().indexOf('@media print')), /\.cp-notice \{ display: none !important; \}/);
+  }
+
+  for (const complete of [openTab({ url: CURRENT_CHATS.ChatGPT.url, body: CURRENT_CHATS.ChatGPT.body }), openTab()]) {
+    complete.studio.activate({}, false);
+    assert.equal(complete.studio.getStatus().incomplete, false);
+    assert.deepEqual(complete.texts('.cp-notice'), []);
+  }
 });
 
 test('getStatus works on a page without <body> and outside any page', () => {

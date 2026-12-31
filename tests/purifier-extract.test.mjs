@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createPage, FIXED_NOW, closePages } from './helpers/dom.mjs';
 import { plain } from './helpers/extension-api.mjs';
-import { ARTICLE, CHATGPT, MATH_CHAT } from './helpers/fixtures.mjs';
+import { ARTICLE, CHATGPT, CURRENT_CHATS, MATH_CHAT } from './helpers/fixtures.mjs';
 
 const pages = [];
 afterEach(() => closePages(pages));
@@ -276,6 +276,19 @@ test('chat turns are found with the Claude, Copilot, DeepSeek and Perplexity mar
   assert.deepEqual(turns('https://www.perplexity.ai/search/1', `
     <div data-testid="search-query">best vector PDF tools</div>
     <div data-testid="answer-text" class="prose">CleanPrint is one option.</div>`), ['user:You:best vector PDF tools', 'assistant:Perplexity:CleanPrint is one option.']);
+});
+
+for (const [name, { url, body, turns }] of Object.entries(CURRENT_CHATS)) {
+  test(`every prompt and answer is read, in order: ${name} (#49)`, () => {
+    const tab = openTab({ url, body });
+    assert.deepEqual(clipOf(tab).clip.blocks.map((b) => [b.role, b.blocks.map((x) => x.text).join('|')]), turns);
+    assert.equal(tab.studio.getStatus().incomplete, false);
+  });
+}
+
+test('a prompt that is only a picture keeps the picture (#49)', () => {
+  const [prompt] = blocksOf('<div data-user-message-bubble><img src="https://chatgpt.com/plot.png" alt="Plot"></div><div data-response-body><p>A chart.</p></div>', { url: 'https://chatgpt.com/c/1' });
+  assert.deepEqual([prompt.role, prompt.blocks.map((b) => b.type)], ['user', ['image']]);
 });
 
 test('older ChatGPT markup (no user/assistant roles with text) is read as alternating conversation-turn articles', () => {
