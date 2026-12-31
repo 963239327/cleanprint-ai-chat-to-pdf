@@ -195,6 +195,7 @@ test('figures without a usable image are read as before', () => {
   assert.deepEqual(blocks.slice(1), [
     P('A caption long enough to stay as its own paragraph'),
     { type: 'quote', text: 'Quoted words', runs: [{ kind: 'text', text: 'Quoted words' }] },
+    P('Someone'),
   ]);
 });
 
@@ -214,12 +215,13 @@ test('page furniture and hidden content are skipped; wrappers are walked into', 
   assert.deepEqual(blocks.map((b) => b.text), [
     'Nested content survives the walk.',
     'A leaf block of text that is long enough to keep.',
+    'too short',
     `Inline only, ${'long enough '.repeat(3).trim()}`,
   ]);
 });
 
 test('a container without block structure falls back to its text, split at blank lines', () => {
-  const tab = openTab({ body: '<div class="note"><span>Short note.</span>\n\n \n\n<span>Second.</span></div>' });
+  const tab = openTab({ body: 'Short note.\n\n \n\nSecond.' });
   const { clip } = clipOf(tab);
   assert.deepEqual(clip.blocks, [P('Short note.'), P('Second.')]);
 });
@@ -237,6 +239,55 @@ test('the main content is found by priority selectors, then by text density', ()
     <div><p><a href="#a">${'link '.repeat(60)}</a></p><p>x</p></div>
     <section>${long('dense')}<a href="#top"></a></section>
     <div>${long('weaker').slice(0, 300)}<p>w</p></div>`), 'dense');
+});
+
+test('loose text beside blocks and short lines are kept, each once and in order (#52)', () => {
+  const filler = `<p>${'Two ordinary paragraphs make the article long enough. '.repeat(4).trim()}</p>`;
+  const blocks = blocksOf(`<article>${filler}
+    <h2>Steps</h2>
+    <div class="steps"><div>Open the lid.</div><div>Remove the old filter.</div><div>Press reset for 3 s.</div></div>
+    <div>Loose sentence with <a href="/b">a link</a>, it says <b>never use bleach</b>.<!-- c --><script>track()</script><p>A normal paragraph.</p>Then <span>rinse</span>.<ul><li>Dry</li></ul></div>
+    <div>Area: <span class="katex"><math><annotation encoding="application/x-tex">a^2</annotation></math></span>
+      <span class="katex-display"><math><annotation encoding="application/x-tex">b^2</annotation></math></span><p>End.</p></div>
+    Last words of the article itself.
+  </article>`).slice(1);
+  assert.deepEqual(blocks.map((b) => b.text ?? b.items[0].text), [
+    'Steps', 'Open the lid.', 'Remove the old filter.', 'Press reset for 3 s.',
+    'Loose sentence with a link, it says never use bleach.', 'A normal paragraph.', 'Then rinse.', 'Dry',
+    'Area: $a^2$', '$$b^2$$', 'End.', 'Last words of the article itself.',
+  ]);
+  assert.deepEqual(blocks[4].runs.filter((r) => r.kind !== 'text'), [
+    { kind: 'link', text: 'a link', href: 'https://blog.example/b' }, { kind: 'strong', text: 'never use bleach' },
+  ]);
+  assert.deepEqual(blocksOf('<b>Inline only</b>, with <a href="/b">a link</a>')[0].runs.map((r) => r.kind), ['strong', 'text', 'link']);
+});
+
+test('an image in a list item, bare or inside a link, stays under its step', () => {
+  const img = '<img src="https://blog.example/cap.png" alt="Cap">';
+  const [list] = blocksOf(`<ul><li>Turn the cap <a href="/big">${img}</a></li><li>Lift it ${img}</li></ul>`);
+  const image = { type: 'image', src: 'https://blog.example/cap.png', alt: 'Cap' };
+  assert.deepEqual(list.items.map((i) => [i.text, i.blocks]), [['Turn the cap', [image]], ['Lift it', [image]]]);
+});
+
+test('short links, buttons, hidden labels and code captions stay out of the article (#52)', () => {
+  const filler = `<p>${'An ordinary paragraph makes the article long enough. '.repeat(4).trim()}</p>`;
+  const texts = (html) => blocksOf(`<article>${filler}${html}</article>`).slice(1).map((b) => b.text);
+  assert.deepEqual(texts(`
+    <nav><div>Site menu</div><p>x</p></nav><div><a href="/">Home</a> · <a href="/blog">Blog</a></div><div>—</div>
+    <div>Advertisement</div><div><button>Listen</button> <p>Kept.</p></div>
+    <div style="display: none"><div>Link copied</div></div><div><span style="display: none">Opens in a new tab</span><p>Kept too.</p></div>`), ['x', 'Kept.', 'Kept too.']);
+  assert.deepEqual(texts(`
+    <div>Python</div><pre>print(1)</pre>
+    <div>Copy</div><section><pre>a = 1</pre></section>
+    <div>Output:</div><pre>1</pre>
+    <div>Then run this one:</div><pre>b = 2</pre>`), ['print(1)', 'a = 1', 'Output:', '1', 'Then run this one:', 'b = 2']);
+});
+
+test('in a chat, loose prompt text keeps its lines and short answer labels stay out (#52)', () => {
+  const [prompt, answer] = blocksOf(`<div data-message-author-role="user"><div style="white-space: pre-wrap">Fix:\n  a = 1<pre>log</pre>ok</div></div>
+    <div data-message-author-role="assistant"><div>Thought for 3 s<p>Done.</p>This loose sentence belongs to the answer.</div></div>`, { url: 'https://chatgpt.com/c/1' });
+  assert.deepEqual(prompt.blocks.map((b) => b.runs?.map((r) => r.text ?? r.kind) ?? b.text), [['Fix:', 'br', '  ', 'a = 1'], 'log', ['ok']]);
+  assert.deepEqual(answer.blocks.map((b) => b.text), ['Done.', 'This loose sentence belongs to the answer.']);
 });
 
 test('without any usable container the whole body is read', () => {

@@ -620,6 +620,10 @@ test('clipping while the reader is open never copies the reader itself', () => {
   tab.studio.activate({}, true);
   const { clip } = plain(tab.studio.extractClip(true));
   assert.deepEqual(clip.blocks.map((b) => b.text), ['Loose text on a page with no article container.']);
+
+  const short = openTab({ body: '<div>Press reset.</div><div>Wait 3 s.</div>' });
+  short.studio.activate({}, true);
+  assert.deepEqual(plain(short.studio.extractClip(true)).clip.blocks.map((b) => b.text), ['Press reset.', 'Wait 3 s.']);
 });
 
 test('getStatus estimates the page before the reader opens and reports the parse after', () => {

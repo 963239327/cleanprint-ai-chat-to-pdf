@@ -314,11 +314,12 @@
     });
   }
 
-  function extractInlineRuns(elem) {
+  // `nodes`: only these children of `elem`.
+  function extractInlineRuns(elem, nodes) {
     var runs = [];
     /* node:coverage ignore next */ // defensive: always called with an element
     if (!elem || !elem.childNodes) return runs;
-    Array.prototype.forEach.call(elem.childNodes, function (child) {
+    Array.prototype.forEach.call(nodes || elem.childNodes, function (child) {
       if (child.nodeType === 3) {
         var t = child.nodeValue;
         if (t) pushText(runs, t, elem);
@@ -369,19 +370,19 @@
     return runs;
   }
 
+  // "Python", "c++ (gcc)", "Python 3" or "bash Copy" above a code block names its language; other short lines are text (#52).
+  function codeBadge(text) {
+    var m = /^([a-z0-9+#.-]{1,14})(\s*\(.*\)|\s+[\d.]+|\s+(copy|run|edit|code))*$/i.exec(text);
+    return text.length <= 18 && m && !/^(copy|run|edit)$/i.test(m[1]) ? m[1].toLowerCase() : '';
+  }
+
   function extractCodeLanguage(preNode) {
     var codeEl = preNode.querySelector('code') || preNode;
     var cls = String(codeEl.className || '') + ' ' + String(preNode.className || '');
     var m = cls.match(/language-([a-z0-9_+-]+)/i) || cls.match(/lang-([a-z0-9_+-]+)/i);
     if (m && m[1]) return m[1].toLowerCase();
     var headerBadge = preNode.previousElementSibling;
-    if (headerBadge && (headerBadge.textContent || '').trim().length <= 18) {
-      var cand = (headerBadge.textContent || '').trim().split(/\s+/)[0];
-      if (/^[a-z0-9+#.-]{1,14}$/i.test(cand) && !/^(copy|run|edit)$/i.test(cand)) {
-        return cand.toLowerCase();
-      }
-    }
-    return 'code';
+    return (headerBadge && codeBadge((headerBadge.textContent || '').trim())) || 'code';
   }
 
   function extractTableData(tableNode) {
@@ -422,6 +423,43 @@
     return span;
   }
 
+  var PHRASING = /^(a|abbr|b|bdi|bdo|cite|code|data|del|dfn|em|font|i|ins|kbd|mark|q|s|samp|small|span|strike|strong|sub|sup|time|tt|u|var|wbr|br|math|mjx-container)$/;
+  var CONTROLS = 'button, select, textarea, input, nav, menu, dialog, video, audio, object, template, ' +
+    '[role="button"], [role="navigation"], [role="toolbar"], [role="menu"], [role="tablist"]';
+  var PAGE_LABEL = /^(ad|advertisement|sponsored|share|copy|copied!?|print|save|close|menu)$/i;
+
+  // Text and inline elements lying beside blocks in one container: together they are one paragraph (#52).
+  function isLooseInline(node) {
+    if (node.nodeType === 3) return true;
+    if (node.nodeType !== 1 || !PHRASING.test(node.tagName.toLowerCase()) || node.querySelector(BLOCK_DESCENDANTS)) return false;
+    return !(isMathRoot(node) && (readMath(node) || {}).display);
+  }
+
+  // What a node says outside its links and controls.
+  function ownWords(node) {
+    if (node.nodeType === 3) return node.nodeValue;
+    if (node.nodeType !== 1 || isNoiseNode(node) || node.matches('a[href], ' + CONTROLS)) return '';
+    return Array.prototype.map.call(node.childNodes, ownWords).join('');
+  }
+
+  // Short lines have no length to tell them from page furniture: links, controls, hidden labels and separators are left out (#52).
+  function isShortContent(nodes, container) {
+    var words = nodes.map(ownWords).join('').trim();
+    if (!/[\p{L}\p{N}]/u.test(words) || PAGE_LABEL.test(words)) return false;
+    for (var n = nodes[0].nodeType === 3 ? nodes[0].parentElement : nodes[0]; n !== container; n = n.parentElement) {
+      // The open reader hides the body's own children, which says nothing about the page.
+      if (n.matches(CONTROLS) || (n.parentElement !== document.body && root.getComputedStyle(n).display === 'none')) return false;
+    }
+    return true;
+  }
+
+  // The language name or "Copy" above a code block belongs to the block, not to the text.
+  function isCodeLabel(node, text) {
+    var next = node.nextElementSibling;
+    var pre = next && (next.matches('pre') ? next : next.querySelector('pre'));
+    return Boolean(pre) && (/^(copy|run|edit)( code)?$/i.test(text) || codeBadge(text) === extractCodeLanguage(pre));
+  }
+
   function imagesIn(nodes) {
     var out = [];
     nodes.forEach(function (n) {
@@ -432,9 +470,11 @@
     return out;
   }
 
-  // `isPrompt`: everything in a chat prompt is content, so short lines stay and inline-only text is one paragraph (#49).
-  function extractBlocksFromContainer(container, isPrompt) {
+  // `role`: everything in a chat prompt ('user') is content, so short lines stay and inline-only text is one paragraph (#49).
+  // In an answer ('assistant') a short line outside a paragraph is the chat's own label. An article has no role: see isShortContent.
+  function extractBlocksFromContainer(container, role) {
     var blocks = [];
+    var isPrompt = role === 'user';
     var leafMinLength = isPrompt ? 1 : 28;
     if (!container) return blocks;
 
@@ -536,16 +576,41 @@
       var hasBlockChildren = Array.prototype.some.call(node.children, isBlockChild);
 
       if (hasBlockChildren) {
-        Array.prototype.forEach.call(node.children, function (ch) {
-          walk(ch);
-        });
+        walkMixed(node, node.childNodes, addLoose);
       } else {
         if ((tag === 'figure' || tag === 'picture') && walkFigureImages(node)) return;
         var leafText = blockText(node, true);
-        if (leafText.length >= leafMinLength || (leafText && hasMath(node))) {
+        if (leafText.length >= leafMinLength || (leafText && hasMath(node)) ||
+            (!role && isShortContent([node], container) && !isCodeLabel(node, leafText))) {
           blocks.push({ type: 'paragraph', text: leafText, runs: extractInlineRuns(node) });
         }
       }
+    }
+
+    // Walks the blocks of a container and hands each run of loose text between them to `add`, in source order.
+    function walkMixed(owner, nodes, add) {
+      var pending = [];
+      function flush() {
+        if (pending.length) add(owner, pending);
+        pending = [];
+      }
+      Array.prototype.forEach.call(nodes, function (child) {
+        if (child.nodeType === 1 && isNoiseNode(child)) return;
+        if (isLooseInline(child)) {
+          pending.push(child);
+        } else if (child.nodeType === 1) {
+          flush();
+          walk(child);
+        }
+      });
+      flush();
+    }
+
+    function addLoose(owner, nodes) {
+      var text = blockText(inlineWrapper(owner, nodes), true);
+      if (!text || !(isPrompt || isShortContent(nodes, container))) return;
+      if (role === 'assistant' && text.length < leafMinLength) return;
+      blocks.push({ type: 'paragraph', text: text, runs: extractInlineRuns(owner, nodes) });
     }
 
     // A list item keeps its own words as text/runs; nested lists, code and paragraphs become item.blocks in source order (#32).
@@ -577,24 +642,11 @@
       leafMinLength = 1;
       // Inline images (<li>Step<img>) become the item's first child blocks instead of vanishing with the text (#40).
       imagesIn(leadNodes).forEach(walk);
-      var pending = [];
-      function flushInline() {
-        if (!pending.length) return;
-        var wrap = inlineWrapper(li, pending);
-        var pText = blockText(wrap, true);
-        if (pText) blocks.push({ type: 'paragraph', text: pText, runs: extractInlineRuns(wrap) });
-        imagesIn(pending).forEach(walk);
-        pending = [];
-      }
-      rest.forEach(function (child) {
-        if (isBlockChild(child)) {
-          flushInline();
-          walk(child);
-        } else {
-          pending.push(child);
-        }
+      walkMixed(li, rest, function (owner, loose) {
+        var pText = blockText(inlineWrapper(owner, loose), true);
+        if (pText) blocks.push({ type: 'paragraph', text: pText, runs: extractInlineRuns(owner, loose) });
+        imagesIn(loose).forEach(walk);
       });
-      flushInline();
       var childBlocks = blocks;
       blocks = outer;
       leafMinLength = outerMin;
@@ -624,9 +676,11 @@
       return blocks;
     }
 
-    Array.prototype.forEach.call(container.children, function (child) {
-      walk(child);
-    });
+    if (!Array.prototype.every.call(container.childNodes, function (n) { return n.nodeType === 8 || isLooseInline(n); })) {
+      walkMixed(container, container.childNodes, addLoose);
+    } else if (container.children.length) {
+      addLoose(container, Array.prototype.slice.call(container.childNodes));
+    }
 
     if (!blocks.length) {
       var fallback = (container.textContent || '').trim();
@@ -675,7 +729,7 @@
       Array.prototype.forEach.call(roleNodes, function (node) {
         var roleAttr = (node.getAttribute('data-message-author-role') || '').toLowerCase();
         if (roleAttr !== 'user' && roleAttr !== 'assistant') return;
-        var turnBlocks = extractBlocksFromContainer(node, roleAttr === 'user');
+        var turnBlocks = extractBlocksFromContainer(node, roleAttr);
         if (!turnBlocks.length) {
           var txt = (node.textContent || '').trim();
           /* node:coverage ignore next */ // unreachable: extractBlocksFromContainer already turns any text into a paragraph
@@ -718,7 +772,7 @@
         var isUser = isWhole ? isUserMessage(node) : turnNodeList.some(function (other) {
           return other.contains(node) && isUserTurnNode(other);
         });
-        var turnBlocks = extractBlocksFromContainer(node, isUser);
+        var turnBlocks = extractBlocksFromContainer(node, isUser ? 'user' : 'assistant');
         if (!turnBlocks.length) {
           var txt = (node.textContent || '').trim();
           /* node:coverage ignore next */ // unreachable: extractBlocksFromContainer already turns any text into a paragraph
@@ -739,9 +793,9 @@
     var turnArticles = doc.querySelectorAll('article[data-testid*="conversation-turn"], [class*="chat-turn" i], [class*="message-row" i]');
     if (turnArticles.length >= 2) {
       Array.prototype.forEach.call(turnArticles, function (node, idx) {
-        var turnBlocks = extractBlocksFromContainer(node);
+        var isUser = idx % 2 === 0;
+        var turnBlocks = extractBlocksFromContainer(node, isUser ? 'user' : 'assistant');
         if (turnBlocks.length) {
-          var isUser = idx % 2 === 0;
           turns.push({
             role: isUser ? 'user' : 'assistant',
             speaker: isUser ? 'You' : platformName,
