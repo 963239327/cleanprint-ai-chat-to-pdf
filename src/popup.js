@@ -64,6 +64,7 @@
       clippedSelOk: 'Clipped highlighted selection! Total items: ',
       keyValidMsg: 'Pro Studio Unlocked! Lifetime features active.',
       chatIncomplete: 'Part of this conversation could not be read. Compare the result with the page.',
+      keyOfflineMsg: 'Network unreachable — please connect to verify your Gumroad License Key.',
       keyInvalidMsg: 'Invalid or refunded Gumroad License Key (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX).',
       licenseKeyLabel: 'Gumroad License Key',
       statusIdle: '100% Local · Zero Tracking',
@@ -116,6 +117,7 @@
       clippedSelOk: '已截取选中内容入队！当前共 ',
       keyValidMsg: 'Pro 专业版已永久激活！全部高级功能已解锁。',
       chatIncomplete: '这段对话有一部分没能读取，请把结果和原网页核对。',
+      keyOfflineMsg: '网络不可用，请联网后再验证 Gumroad 激活密钥。',
       keyInvalidMsg: 'Gumroad 激活密钥无效或已退款，请核对订单回执上的 License Key',
       licenseKeyLabel: 'Gumroad 激活密钥',
       statusIdle: '100% 本地处理 · 零跟踪',
@@ -397,6 +399,12 @@
     fb.className = 'feedback-line' + (isWarn ? ' warn' : '');
   }
 
+  function showLicenseError(key) {
+    var msgEl = document.getElementById('licenseMsg');
+    msgEl.textContent = t(key);
+    msgEl.className = 'license-msg err';
+  }
+
   function openQueueStudio() {
     if (api && api.tabs && api.tabs.create) {
       api.tabs.create({ url: api.runtime.getURL('queue-studio.html') });
@@ -476,6 +484,8 @@
             var clearPatch = {};
             clearPatch[LICENSE_KEY] = null;
             storageSet(clearPatch);
+          } else if (vRes) {
+            showLicenseError('keyOfflineMsg');
           }
         });
       }
@@ -623,8 +633,7 @@
       var rawKey = (document.getElementById('inpLicenseKey').value || '').trim();
       var msgEl = document.getElementById('licenseMsg');
       if (!rawKey || !root.CraftLeafSDK) {
-        msgEl.textContent = t('keyInvalidMsg');
-        msgEl.className = 'license-msg err';
+        showLicenseError('keyInvalidMsg');
         return;
       }
       root.CraftLeafSDK.verifyLicense('cleanPrintPro', rawKey, { keyPrefix: 'CLEANPRO' }).then(function (result) {
@@ -645,8 +654,7 @@
             saveAndPushSettings();
           });
         } else {
-          msgEl.textContent = t('keyInvalidMsg');
-          msgEl.className = 'license-msg err';
+          showLicenseError(result && result.reason === 'network_error' ? 'keyOfflineMsg' : 'keyInvalidMsg');
         }
       });
     });

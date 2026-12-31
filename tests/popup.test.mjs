@@ -689,6 +689,28 @@ test('a chat read only in part shows a warning in the popup (#49)', async () => 
   assert.equal(await warned(`${prompt}<div data-testid="assistant-message"><p>Because.</p></div>`), false);
 });
 
+test('an unreachable licence server is not reported as a bad key, on Unlock or on open (#50)', async () => {
+  const messages = {
+    en: 'Network unreachable — please connect to verify your Gumroad License Key.',
+    zh: '网络不可用，请联网后再验证 Gumroad 激活密钥。',
+  };
+  for (const [lang, message] of Object.entries(messages)) {
+    const sdk = () => createSdk({ licenses: { [KEY]: OFFLINE, 'REFUNDED-KEY-1': REFUNDED } });
+    const entering = await openPopup({ sdk: sdk(), storage: { [LANG]: lang } });
+    entering.$('inpLicenseKey').value = KEY;
+    await entering.click('btnVerifyKey');
+    assert.equal(entering.text('licenseMsg'), message);
+    assert.equal(entering.$('licenseMsg').className, 'license-msg err');
+    entering.$('inpLicenseKey').value = 'REFUNDED-KEY-1';
+    await entering.click('btnVerifyKey');
+    assert.match(entering.text('licenseMsg'), /refunded|已退款/);
+
+    const owner = await openPopup({ sdk: sdk(), storage: { [LANG]: lang, [LICENSE]: { key: KEY } } });
+    assert.equal(owner.text('licenseMsg'), message);
+    assert.equal(owner.$('unlockDrawer').classList.contains('hidden'), false, 'the message is in sight');
+  }
+});
+
 test('opening the popup removes the key an earlier Reset Key left behind (#51)', async () => {
   const cache = 'craftleaf_gumroad_key_v3_cleanPrintPro';
   const left = async (licence) => {
