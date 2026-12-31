@@ -35,10 +35,10 @@ export const FIXED_NOW = Date.UTC(2026, 11, 6, 12, 30, 0);
 
 /**
  * A happy-dom window with the browser APIs that have side effects replaced by recorders:
- * timers run only when the test calls runTimers(), the clock is fixed at FIXED_NOW, Math.random is constant,
+ * timers run only when the test calls runTimers(), the clock is fixed at `now`, Math.random is constant,
  * print/scrollTo/close are recorded, and link-click downloads are captured instead of navigating.
  */
-export function createPage({ url = 'https://example.com/', body = '', title } = {}) {
+export function createPage({ url = 'https://example.com/', body = '', title, now = FIXED_NOW } = {}) {
   const window = new Window({
     url,
     settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true, disableIframePageLoading: true },
@@ -67,10 +67,10 @@ export function createPage({ url = 'https://example.com/', body = '', title } = 
   class FixedDate extends RealDate {
     constructor(...args) {
       if (args.length) super(...args);
-      else super(FIXED_NOW);
+      else super(now);
     }
     static now() {
-      return FIXED_NOW;
+      return now;
     }
   }
   define('Date', FixedDate);

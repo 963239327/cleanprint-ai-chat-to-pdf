@@ -52,6 +52,12 @@
     lastParsed: null
   };
 
+  // The date on the reader's own clock; toISOString() would print the UTC one (#58).
+  function localDate() {
+    var now = new Date();
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(function (n) { return String(n).padStart(2, '0'); }).join('-');
+  }
+
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
     if (attrs) {
@@ -1685,7 +1691,7 @@
       title: parsed.title || 'CleanPrint Export',
       titleRuns: parsed.titleRuns,
       meta: [
-        [parsed.platform, parsed.url, 'Exported ' + new Date().toISOString().slice(0, 10), generatorName()].filter(Boolean).join(' · ')
+        [parsed.platform, parsed.url, 'Exported ' + localDate(), generatorName()].filter(Boolean).join(' · ')
       ],
       sections: [{ blocks: parsed.blocks }]
     });
@@ -1732,7 +1738,7 @@
       overlay.appendChild(el('p', { className: 'cp-notice', role: 'status', 'data-cp-i18n': 'incomplete', textContent: tr('incomplete') }));
     }
 
-    var dateStr = new Date().toISOString().slice(0, 10);
+    var dateStr = localDate();
     var titleEl = el('h1', { className: 'cp-doc-title' });
     renderRunsInto(titleEl, parsed.titleRuns, parsed.title);
     var header = el('header', { className: 'cp-doc-header' }, [

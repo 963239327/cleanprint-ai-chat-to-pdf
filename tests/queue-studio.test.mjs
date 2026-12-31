@@ -28,8 +28,8 @@ const clip = (n, extra = {}) => ({
 });
 
 /** Opens queue-studio.html with queue-studio.js, a fake extension API and a fake licence SDK. */
-async function openStudio({ storage = {}, sdk = createSdk(), apiName = 'chrome', style = 'callback', language, beforeLoad, confirmAnswer = true } = {}) {
-  const page = createPage({ url: 'chrome-extension://cleanprint-test/queue-studio.html', body: pageBody('queue-studio.html') });
+async function openStudio({ storage = {}, sdk = createSdk(), apiName = 'chrome', style = 'callback', language, now, beforeLoad, confirmAnswer = true } = {}) {
+  const page = createPage({ url: 'chrome-extension://cleanprint-test/queue-studio.html', body: pageBody('queue-studio.html'), now });
   pages.push(page);
   const confirms = [];
   page.window.confirm = (message) => { confirms.push(message); return confirmAnswer; };
@@ -70,6 +70,20 @@ test('an empty queue shows the empty binder and the Pro gate', async () => {
   assert.deepEqual(texts('.binder-stats span'), ['0 Clipped Sources', '0 Total Words', 'Compiled: 2026-12-06']);
   assert.deepEqual(texts('.empty-state h2'), ['Your Multi-Article Print Queue is Ready']);
   assert.equal(sheet().querySelector('.binder-toc'), null);
+});
+
+test('the binder cover, Word file and its name carry the date on the user\'s clock (#58)', async (t) => {
+  const { TZ } = process.env;
+  t.after(() => { if (TZ === undefined) delete process.env.TZ; else process.env.TZ = TZ; });
+  process.env.TZ = 'America/Los_Angeles';
+  const studio = await openStudio({ now: Date.parse('2026-12-31T07:11:00Z'), sdk: createSdk({ unlocked: true }) });
+  await studio.click('btnLoadSample');
+  assert.equal(studio.texts('.binder-stats span')[2], 'Compiled: 2026-12-30');
+  await studio.click('btnDocxCombined');
+  const [download] = studio.page.downloads;
+  assert.equal(download.download, 'cleanprint-binder-2026-12-30.docx');
+  const docx = readDocx(new Uint8Array(await studio.page.blobs.get(download.href).blob.arrayBuffer()));
+  assert.match(docx.text('Subtitle')[1], /2026-12-30$/);
 });
 
 test('the studio follows the popup language: the saved choice, else the browser language (#29)', async () => {

@@ -135,6 +135,12 @@
     document.getElementById('inpDocSubtitle').value = t('defaultSub');
   }
 
+  // The date on the reader's own clock; toISOString() would print the UTC one (#58).
+  function localDate() {
+    var now = new Date();
+    return [now.getFullYear(), now.getMonth() + 1, now.getDate()].map(function (n) { return String(n).padStart(2, '0'); }).join('-');
+  }
+
   function el(tag, attrs, children) {
     var node = document.createElement(tag);
     if (attrs) {
@@ -461,7 +467,7 @@
       el('div', { className: 'binder-stats' }, [
         el('span', { textContent: studioState.clips.length + t('statSources') }),
         el('span', { textContent: totalWords + t('statWords') }),
-        el('span', { textContent: t('statCompiled') + new Date().toISOString().slice(0, 10) })
+        el('span', { textContent: t('statCompiled') + localDate() })
       ])
     ]);
     sheet.appendChild(cover);
@@ -534,7 +540,7 @@
     var docx = root.__CleanPrintDocx;
     var title = document.getElementById('inpDocTitle').value.trim() || t('defaultTitleShort');
     var sub = document.getElementById('inpDocSubtitle').value.trim();
-    var date = new Date().toISOString().slice(0, 10);
+    var date = localDate();
     var bytes = docx.buildDocx({
       title: title,
       meta: [sub, studioState.clips.length + t('docxMeta') + date].filter(Boolean),

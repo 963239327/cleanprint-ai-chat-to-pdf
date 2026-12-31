@@ -10,8 +10,8 @@ const pages = [];
 afterEach(() => closePages(pages));
 
 /** A tab showing `body`, with purifier.js injected; `chrome` is the content script's extension API, if any. */
-function openTab({ url = 'https://blog.example/post', body = ARTICLE, title, chrome, beforeLoad } = {}) {
-  const page = createPage({ url, body, title });
+function openTab({ url = 'https://blog.example/post', body = ARTICLE, title, now, chrome, beforeLoad } = {}) {
+  const page = createPage({ url, body, title, now });
   pages.push(page);
   if (chrome) page.window.chrome = chrome;
   beforeLoad?.(page);
@@ -384,6 +384,23 @@ test('an untitled page exports with the default Markdown heading', async () => {
   const md = await [...tab.blobs.values()][0].blob.text();
   assert.match(md, /^---\ntitle: "CleanPrint Export"\n/);
   assert.match(md, /\n# CleanPrint Export\n\nBody text long enough to read\.\n$/);
+});
+
+test('the reader and the Word file carry the date on the user\'s clock, not the UTC one (#58)', async (t) => {
+  const { TZ } = process.env;
+  t.after(() => { if (TZ === undefined) delete process.env.TZ; else process.env.TZ = TZ; });
+  for (const [zone, now, date] of [
+    ['America/Los_Angeles', '2026-12-31T07:11:00Z', '2026-12-30'],
+    ['Asia/Shanghai', '2027-01-01T23:30:00Z', '2027-01-02'],
+  ]) {
+    process.env.TZ = zone;
+    const tab = openTab({ now: Date.parse(now) });
+    tab.studio.activate({}, true);
+    assert.equal(tab.texts('.cp-doc-meta span').at(-1), `Purified: ${date}`);
+    tab.button('Export .docx').click();
+    const doc = readDocx(new Uint8Array(await tab.blobs.get(tab.downloads[0].href).blob.arrayBuffer()));
+    assert.match(doc.text('Subtitle')[0], new RegExp(`Exported ${date} `));
+  }
 });
 
 test('Export .docx downloads the chat as a Word file named after its title (#24)', async () => {
