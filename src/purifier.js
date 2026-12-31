@@ -507,6 +507,7 @@
           if (hasMathOrLink(node)) heading.runs = extractInlineRuns(node);
           blocks.push(heading);
         }
+        addPictures([node]);
         return;
       }
 
@@ -617,7 +618,7 @@
       }
     }
 
-    // The pictures inside text-only wrappers, quotes and tables (#59). Avatars and icons are often large files shown small.
+    // The pictures inside text-only wrappers, headings, quotes and tables (#59, #63). Avatars and icons are often large files shown small.
     function addPictures(nodes) {
       imagesIn(nodes).forEach(function (img) {
         for (var n = img; n !== container; n = n.parentElement) {

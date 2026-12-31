@@ -285,6 +285,14 @@ test('a picture in a plain wrapper, a quote or a table is kept in place; avatars
     <div>${img('once')}${img('once')}</div>`), ['[once]']);
 });
 
+test('a picture in a heading follows the heading text; an icon beside it stays out (#63)', () => {
+  const img = (name, attrs = '') => `<img src="https://blog.example/${name}.png" alt="${name}" ${attrs}>`;
+  const text = `<p>${'An ordinary paragraph makes the article long enough. '.repeat(4).trim()}</p>`;
+  const read = (html) => blocksOf(`<article>${text}${html}</article>`).slice(1).map((b) => (b.type === 'image' ? `[${b.alt}]` : `${b.type} ${b.text}`));
+  assert.deepEqual(read(`<h2>${img('A')}</h2><h2>Title ${img('B')}</h2><h3><a href="/c">${img('C')}</a></h3>
+    <h2>${img('icon', 'width="24" height="24"')} Setup</h2>`), ['[A]', 'heading Title', '[B]', '[C]', 'heading Setup']);
+});
+
 test('a list placed directly inside a list stays under the item before it (#60)', () => {
   const md = (body) => {
     const tab = openTab({ body });
