@@ -573,6 +573,9 @@
         var src = node.currentSrc || node.getAttribute('src') || '';
         var w = node.naturalWidth || node.width || 0;
         var h = node.naturalHeight || node.height || 0;
+        var last = blocks[blocks.length - 1];
+        // GitHub's GIF player and ChatGPT stack copies of one picture.
+        if (last && last.type === 'image' && last.src === src) return;
         if (src && !/^data:image\/gif/i.test(src) && (w === 0 || w >= 100) && (h === 0 || h >= 60)) {
           blocks.push({
             type: 'image',
@@ -621,9 +624,6 @@
           if (isNoiseNode(n)) return;
         }
         if ((img.width && img.width < 100) || (img.height && img.height < 60) || isHiddenByPage(img)) return;
-        var last = blocks[blocks.length - 1];
-        // Chats stack blurred copies of one picture.
-        if (last && last.type === 'image' && last.src === (img.currentSrc || img.src)) return;
         walk(img);
       });
     }
@@ -859,7 +859,83 @@
     return turns;
   }
 
-  function findBestArticleRoot(doc) {
+  // One element per post: GitHub issues, pull requests and discussions, then Hacker News (#55).
+  var POST_BODIES = ['.markdown-body', '.fatitem .toptext, .commtext'];
+  var POST_AUTHOR = '[data-testid="issue-body-header-author"], [data-testid="avatar-link"], [rel~="author"], [itemprop="author"], ' +
+    '[data-hovercard-type="user"]:not(.user-mention), .author, .username, .hnuser, .comhead a[href^="user?id="]';
+  // The site says that it holds more replies than the page shows.
+  var UNLOADED_REPLIES = '[data-testid^="issue-timeline-load-more-count"], a.morelink[href^="item"]';
+
+  function isPageContent(node) {
+    return !node.closest('#cleanprint-studio-root, form') && Boolean(node.textContent.trim()) && !isHiddenByPage(node);
+  }
+
+  // Posts of one thread sit at the same depth under the same class; numbers in class names are ids.
+  function sameKind(a, b) {
+    function kind(node) {
+      var cls = (node.getAttribute('class') || '').replace(/\d+/g, '#').trim();
+      return node.tagName + ' ' + (node.matches('article') ? cls.split(/\s+/)[0] : cls);
+    }
+    function depth(node) {
+      return node.parentElement ? depth(node.parentElement) + 1 : 0;
+    }
+    return kind(a) === kind(b) && depth(a) === depth(b);
+  }
+
+  // A story or a teaser card opens with its own headline; a post in a thread does not.
+  function opensWithHeadline(node) {
+    var headline = node.querySelector('h1, h2, h3');
+    return Boolean(headline) && node.textContent.trim().indexOf(headline.textContent.trim()) < 80;
+  }
+
+  // Every post of the thread `first` belongs to, in page order; only `first` when its peers are other stories.
+  function threadOf(first, peers) {
+    var posts = peers.filter(function (peer) { return sameKind(first, peer) && isPageContent(peer); });
+    var long = posts.filter(function (post) { return ownWords(post).trim().length >= 180; });
+    var stories = posts.filter(opensWithHeadline);
+    return long.length >= 2 && stories.length * 2 < posts.length ? posts : [first];
+  }
+
+  function hasUnloadedReplies(doc) {
+    // Discourse keeps only the posts near the screen in the page; its scroller says "3 / 50".
+    var scroller = doc.querySelector('.timeline-replies, #topic-progress');
+    var total = scroller ? Number(scroller.textContent.split('/').pop().replace(/\D/g, '')) : 0;
+    return total > doc.querySelectorAll('.topic-post').length || Boolean(doc.querySelector(UNLOADED_REPLIES));
+  }
+
+  function postAuthor(posts, i) {
+    var card = posts[i];
+    var around = [posts[i - 1], posts[i + 1]].filter(Boolean);
+    while (!around.some(function (other) { return card.parentElement.contains(other); })) card = card.parentElement;
+    var names = Array.prototype.map.call(card.querySelectorAll(POST_AUTHOR), function (node) {
+      return node.textContent.replace(/\s+/g, ' ').trim().replace(/^(.+) \(\1\)$/, '$1');
+    });
+    return names.filter(function (name) { return name && name.length <= 60; })[0] || '';
+  }
+
+  // A thread reads as its posts in page order, each under its author's name or a rule.
+  function extractPosts(posts) {
+    var blocks = [];
+    posts.forEach(function (post, i) {
+      var body = extractBlocksFromContainer(post);
+      var author = postAuthor(posts, i);
+      if (author && body.length && body[0].text === author) body.shift();
+      if (author) blocks.push({ type: 'heading', level: 3, text: author });
+      else if (i) blocks.push({ type: 'hr' });
+      blocks = blocks.concat(body);
+    });
+    return blocks;
+  }
+
+  // The elements that hold the page's content: one article, or every post of a thread.
+  function findArticleParts(doc) {
+    for (var p = 0; p < POST_BODIES.length; p++) {
+      var bodies = Array.prototype.filter.call(doc.querySelectorAll(POST_BODIES[p]), function (node) {
+        return !node.parentElement.closest(POST_BODIES[p]) && isPageContent(node);
+      });
+      if (bodies.length > 1) return bodies;
+    }
+
     var prioritySelectors = [
       'article .markdown-body',
       '.markdown-body',
@@ -876,13 +952,17 @@
     for (var i = 0; i < prioritySelectors.length; i++) {
       var found = doc.querySelector(prioritySelectors[i]);
       if (found && (found.textContent || '').trim().length >= 180) {
-        return found;
+        return found.matches('article') ? threadOf(found, Array.prototype.slice.call(doc.querySelectorAll('article'))) : [found];
       }
     }
 
     // Density-based fallback scorer
     var best = doc.body;
+    // Old pages and e-books put their paragraphs straight into the body: a box inside must hold more than those do.
     var bestScore = 0;
+    Array.prototype.forEach.call(doc.querySelectorAll('body > p'), function (p) {
+      bestScore += p.textContent.trim().length;
+    });
     var candidates = doc.querySelectorAll('section, div');
     Array.prototype.forEach.call(candidates, function (cand) {
       if (isNoiseNode(cand)) return;
@@ -902,7 +982,7 @@
         best = cand;
       }
     });
-    return best || doc.body;
+    return best === doc.body ? [best] : threadOf(best, Array.prototype.slice.call(candidates));
   }
 
   function countWordsInBlocks(blocks) {
@@ -982,8 +1062,9 @@
     }
 
     if (!blocks.length) {
-      var rootEl = findBestArticleRoot(doc);
-      blocks = extractBlocksFromContainer(rootEl);
+      var parts = findArticleParts(doc);
+      blocks = parts.length > 1 ? extractPosts(parts) : extractBlocksFromContainer(parts[0]);
+      if (info.pageType === 'article') incomplete = hasUnloadedReplies(doc);
       // Use the first H1's runs in the title without repeating the heading in the body.
       if (blocks.length && blocks[0].type === 'heading' && blocks[0].level === 1 &&
           blocks[0].text.toLowerCase() === title.toLowerCase()) {
@@ -1871,7 +1952,7 @@
     var parsed = state.lastParsed;
     // Checked before the reader opens too: Instant Print and Clip Tab never show its notice (#49).
     var incomplete = state.active ? parsed.incomplete
-      : info.pageType === 'ai-chat' && isIncompleteChat(extractAiChatTurns(document, info.platform));
+      : info.pageType === 'ai-chat' ? isIncompleteChat(extractAiChatTurns(document, info.platform)) : hasUnloadedReplies(document);
     var clutter = parsed ? parsed.clutterRemoved : countClutterNodes(document);
     var words = parsed ? parsed.wordCount : Math.max(80, Math.round(((document.body && document.body.innerText) || '').length / 6));
     return {
