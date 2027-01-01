@@ -676,9 +676,9 @@ test('Unlock verifies the key, saves it and turns on Pro', async () => {
   assert.deepEqual(back.api.data[SETTINGS], stored);
 });
 
-test('Unlock rejects empty, unknown and unverifiable keys', async () => {
+test('Unlock rejects unknown and unverifiable keys', async () => {
   const p = await openPopup({ sdk: createSdk({ licenses: { 'NO-ANSWER-1': undefined } }) });
-  for (const key of ['', '   ', 'WRONG-KEY-1', 'NO-ANSWER-1']) {
+  for (const key of ['WRONG-KEY-1', 'NO-ANSWER-1']) {
     p.$('inpLicenseKey').value = key;
     await p.click('btnVerifyKey');
     assert.equal(p.text('licenseMsg'), 'Invalid or refunded Gumroad License Key (XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX).', JSON.stringify(key));
@@ -918,4 +918,45 @@ test('messages follow the 中文 / EN button (#69)', async () => {
   await bothWays('queueFeedback', /^Pro Studio Unlocked/, /^Pro 专业/);
   await p.click('btnClipTab');
   await bothWays('queueFeedback', /Total items: 1$/, /当前共 1$/);
+});
+
+test('Unlock with an empty field retries the saved key, or asks for one (#67)', async () => {
+  const messages = { en: 'Please paste the Gumroad License Key from your receipt.', zh: '请粘贴 Gumroad 收据里的激活密钥。' };
+  for (const [lang, message] of Object.entries(messages)) {
+    for (const licence of [undefined, { unlocked: false }, { key: 'short' }]) {
+      const free = await openPopup({ storage: { [LANG]: lang, ...(licence && { [LICENSE]: licence }) } });
+      free.$('inpLicenseKey').value = '   ';
+      await free.click('btnVerifyKey');
+      assert.equal(free.text('licenseMsg'), message, JSON.stringify(licence));
+      assert.equal(free.$('licenseMsg').className, 'license-msg err');
+      assert.equal(free.sdk.calls.some(([name]) => name === 'verifyLicense'), false, 'nothing is sent');
+    }
+  }
+
+  const licenses = { [KEY]: OFFLINE };
+  const owner = await openPopup({ sdk: createSdk({ licenses }), storage: { [LICENSE]: { key: KEY } } });
+  await owner.click('btnVerifyKey');
+  assert.match(owner.text('licenseMsg'), /^Network unreachable/);
+  licenses[KEY] = VALID;
+  await owner.click('btnVerifyKey');
+  assert.equal(owner.text('tierBadge'), 'PRO');
+  assert.equal(owner.api.data[LICENSE].key, KEY);
+  assert.deepEqual(owner.feedback(), ['Pro Studio Unlocked! Lifetime features active.', 'feedback-line']);
+});
+
+test('a reset in Options while Unlock retries the saved key is not undone (#67)', async () => {
+  let gumroad;
+  const p = await openPopup({
+    sdk: null,
+    storage: { [LICENSE]: { key: KEY } },
+    beforeLoad: (ctx) => { gumroad = loadRealSdk(ctx.popup, { waiting: [] }); },
+  });
+  await p.click('btnVerifyKey');
+  assert.equal(gumroad.waiting.length, 2, 'the check on open and the retry');
+  resetInOptions(p.popup.window, p.api, LICENSE);
+  for (const answer of gumroad.waiting) answer();
+  await flush(20);
+  assert.equal(p.text('tierBadge'), 'FREE');
+  assert.equal(p.text('licenseMsg'), 'Please paste the Gumroad License Key from your receipt.');
+  assert.equal(storedText(p.popup.window, p.api).includes(KEY), false);
 });

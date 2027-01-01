@@ -72,6 +72,7 @@
       statusLocal: ' · Local Mode',
       clipFailed: 'Could not extract readable blocks from this tab.',
       notSaved: 'Not saved: the queue is out of space. Print or remove a clip first.',
+      needKey: 'Please paste the Gumroad License Key from your receipt.',
       keyNotSaved: 'Pro is on for now, but the browser could not save your key. Remove a clip to free space, then enter the key again.',
       queueFull: 'Queue is full (40 clips). Remove one in Queue & TOC first; nothing was replaced.',
       rateAsk: 'Enjoying CleanPrint? Rate it in the store →',
@@ -127,6 +128,7 @@
       statusLocal: ' · 本地模式',
       clipFailed: '无法从此标签页提取可读内容。',
       notSaved: '没有保存：队列空间已满。请先打印或移除一条剪藏。',
+      needKey: '请粘贴 Gumroad 收据里的激活密钥。',
       keyNotSaved: '本次已激活 Pro，但浏览器没能保存密钥。请先移除一条剪藏腾出空间，再重新输入密钥。',
       queueFull: '队列已满（40 条）。请先在「合并打印台」里移除一条；现有内容没有被替换。',
       rateAsk: '觉得 CleanPrint 好用？去商店给个评分 →',
@@ -429,6 +431,11 @@
     msgEl.className = 'license-msg ' + (shown.isOk ? 'ok' : 'err');
   }
 
+  function savedKey(licence) {
+    var key = licence && typeof licence.key === 'string' ? licence.key.trim() : '';
+    return key.length >= 8 ? key : '';
+  }
+
   function openQueueStudio() {
     if (api && api.tabs && api.tabs.create) {
       api.tabs.create({ url: api.runtime.getURL('queue-studio.html') });
@@ -498,8 +505,8 @@
       // Up to 1.1.11, Reset Key left the SDK's copy behind (#51).
       root.CleanPrintPages.forgetIfReset(licObj);
       uiState.isPro = Boolean(sdkUnlocked);
-      if (!uiState.isPro && licObj && typeof licObj.key === 'string' && licObj.key.trim().length >= 8 && root.CraftLeafSDK) {
-        root.CraftLeafSDK.verifyLicense('cleanPrintPro', licObj.key.trim()).then(function (vRes) {
+      if (!uiState.isPro && savedKey(licObj) && root.CraftLeafSDK) {
+        root.CraftLeafSDK.verifyLicense('cleanPrintPro', savedKey(licObj)).then(function (vRes) {
           if (vRes && vRes.valid) {
             storageGet([LICENSE_KEY]).then(function (now) {
               if (root.CleanPrintPages.forgetIfReset(now[LICENSE_KEY])) return;
@@ -661,32 +668,56 @@
     document.getElementById('btnFooterOptions').addEventListener('click', openOptionsPage);
 
     document.getElementById('btnVerifyKey').addEventListener('click', function () {
-      var rawKey = (document.getElementById('inpLicenseKey').value || '').trim();
-      if (!rawKey || !root.CraftLeafSDK) {
-        showLicenseMsg('keyInvalidMsg');
+      var typed = (document.getElementById('inpLicenseKey').value || '').trim();
+      if (typed) {
+        unlockWith(typed, false);
         return;
       }
-      root.CraftLeafSDK.verifyLicense('cleanPrintPro', rawKey, { keyPrefix: 'CLEANPRO' }).then(function (result) {
-        if (result && result.valid) {
-          uiState.isPro = true;
-          var patch = {};
-          patch[LICENSE_KEY] = {
-            key: rawKey,
-            mode: result.mode,
-            cachedAt: new Date().toISOString()
-          };
-          storageSet(patch).then(function (saved) {
-            showLicenseMsg(saved ? 'keyValidMsg' : 'keyNotSaved', saved);
-            // Pro hides the box with licenseMsg, so the result is shown here too.
-            showQueueFeedback(saved ? 'keyValidMsg' : 'keyNotSaved', !saved);
-            syncProControls();
-            syncProVisualState();
-            saveAndPushSettings();
-          });
-        } else {
-          showLicenseMsg(result && result.reason === 'network_error' ? 'keyOfflineMsg' : 'keyInvalidMsg');
-        }
+      // An owner whose key was not checked on open, e.g. offline, can retry without pasting it again (#67).
+      storageGet([LICENSE_KEY]).then(function (stored) {
+        var key = savedKey(stored[LICENSE_KEY]);
+        if (key) unlockWith(key, true);
+        else showLicenseMsg('needKey');
       });
+    });
+  }
+
+  function unlockWith(key, isSaved) {
+    if (!root.CraftLeafSDK) {
+      showLicenseMsg('keyInvalidMsg');
+      return;
+    }
+    root.CraftLeafSDK.verifyLicense('cleanPrintPro', key, { keyPrefix: 'CLEANPRO' }).then(function (result) {
+      if (!result || !result.valid) {
+        showLicenseMsg(result && result.reason === 'network_error' ? 'keyOfflineMsg' : 'keyInvalidMsg');
+        return;
+      }
+      if (!isSaved) {
+        unlocked(key, result.mode);
+        return;
+      }
+      storageGet([LICENSE_KEY]).then(function (now) {
+        if (root.CleanPrintPages.forgetIfReset(now[LICENSE_KEY])) showLicenseMsg('needKey');
+        else unlocked(key, result.mode);
+      });
+    });
+  }
+
+  function unlocked(key, mode) {
+    uiState.isPro = true;
+    var patch = {};
+    patch[LICENSE_KEY] = {
+      key: key,
+      mode: mode,
+      cachedAt: new Date().toISOString()
+    };
+    storageSet(patch).then(function (saved) {
+      showLicenseMsg(saved ? 'keyValidMsg' : 'keyNotSaved', saved);
+      // Pro hides the box with licenseMsg, so the result is shown here too.
+      showQueueFeedback(saved ? 'keyValidMsg' : 'keyNotSaved', !saved);
+      syncProControls();
+      syncProVisualState();
+      saveAndPushSettings();
     });
   }
 
