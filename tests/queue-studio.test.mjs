@@ -736,6 +736,8 @@ test('an owner whose saved key could not be checked is told why the gate is back
     const free = await openStudio({ storage: licence && { [LICENSE]: licence } });
     assert.equal(free.$('studioGateMsg').textContent, '');
   }
+  const refused = await openStudio({ sdk: createSdk({ licenses: { [KEY]: REFUNDED } }), storage });
+  assert.equal(refused.$('studioGateMsg').textContent, '', 'the network was fine');
 
   const licenses = { [KEY]: OFFLINE };
   const owner = await openStudio({ sdk: createSdk({ licenses }), storage });
