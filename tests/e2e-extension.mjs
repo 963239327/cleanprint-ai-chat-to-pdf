@@ -9,6 +9,7 @@
  * the saved file back: numbers 4-6, the nested steps once and in order, both three-line code samples with their line
  * breaks and indentation, the first inside step 5. The build before #32 (78e53f7) fails here with its flattened print.
  * Toolbar (#38): checkToolbarLayout measures the reader toolbar at 400–1280 px in en and zh and after scrolling.
+ * Offline owner (#68): checkOfflineNotice opens the popup 372x600 with a saved key and Gumroad unreachable.
  * Tooling, not product code (D-018). Run: `npm run pack && node tests/e2e-extension.mjs`
  */
 import assert from 'node:assert/strict';
@@ -98,6 +99,45 @@ async function checkToolbarLayout(page) {
   return `fits 400–1280 px in en and zh (${Math.min(...rows)}–${Math.max(...rows)} rows) and stays on top when scrolled`;
 }
 
+// #68: an owner whose saved key could not be checked sees why without scrolling, in the tallest popup Chromium shows
+// (600 px). With the message only under the licence field it sat at 795 px. Without a saved key there is no notice.
+async function checkOfflineNotice(context, id) {
+  const open = async (stored) => {
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(`offline popup: ${e.message}`));
+    await page.addInitScript(() => { window.fetch = () => Promise.reject(new TypeError('offline')); });
+    await page.setViewportSize({ width: 372, height: 600 });
+    await page.goto(`chrome-extension://${id}/options.html`);
+    await page.evaluate(async (items) => { await chrome.storage.local.remove('cleanprint_license_v1'); await chrome.storage.local.set(items); }, stored);
+    await page.goto(`chrome-extension://${id}/popup.html`);
+    await page.locator('#restrictedBanner').waitFor({ state: 'visible', timeout: 5000 });
+    return page;
+  };
+  const key = { cleanprint_license_v1: { key: 'E2E00000-0000-0000-0000-000000000000' } };
+  const bottoms = [];
+  for (const [lang, words] of [['en', /^Network unreachable/], ['zh', /^网络不可用/]]) {
+    const page = await open({ ...key, cleanprint_lang_v1: lang });
+    const notice = page.locator('#licenseNotice');
+    await notice.waitFor({ state: 'visible', timeout: 5000 });
+    assert.match(await notice.textContent(), words);
+    const m = await notice.evaluate((el) => {
+      const b = el.getBoundingClientRect();
+      const top = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+      return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, seen: el.contains(top), fits: el.scrollWidth <= el.clientWidth, y: scrollY, wide: document.documentElement.scrollWidth };
+    });
+    assert.ok(m.y === 0 && m.top >= 0 && m.bottom <= 600 && m.left >= 0 && m.right <= 372 && m.seen && m.fits && m.wide <= 372, `${lang}: the notice is in sight (${JSON.stringify(m)})`);
+    bottoms.push(Math.round(m.bottom));
+    if (process.env.CLEANPRINT_SHOT_DIR) await page.screenshot({ path: path.join(process.env.CLEANPRINT_SHOT_DIR, `offline-popup-${lang}.png`) });
+    await page.close();
+  }
+  const free = await open({ cleanprint_lang_v1: 'en' });
+  await free.waitForTimeout(300);
+  assert.equal(await free.locator('#licenseNotice').isVisible(), false, 'no notice without a saved key');
+  await free.evaluate(() => chrome.storage.local.remove('cleanprint_lang_v1'));
+  await free.close();
+  return `in sight at the top (ends at ${bottoms.join(' and ')} px of 600 in en and zh)`;
+}
+
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cleanprint-e2e-'));
 const extDir = path.join(work, 'ext');
 fs.mkdirSync(extDir);
@@ -166,6 +206,8 @@ try {
   await storePopup.click('#btnPractice');
   await practiceTab;
 
+  const offlineNotice = await checkOfflineNotice(context, id);
+
   const options = await open(`chrome-extension://${id}/options.html`);
   await options.close();
 
@@ -231,7 +273,7 @@ try {
 
   assert.deepEqual(errors, [], 'no page errors');
   assert.deepEqual(outside, [], 'no request leaves the extension or the local page');
-  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio, the Gemini reader and its .docx export work; the reader toolbar ${toolbar}; the #32 steps print to an A4 PDF that reads back ${printed}; 0 errors, 0 outside requests`);
+  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio, the Gemini reader and its .docx export work; the offline owner's notice is ${offlineNotice}; the reader toolbar ${toolbar}; the #32 steps print to an A4 PDF that reads back ${printed}; 0 errors, 0 outside requests`);
 } finally {
   await context?.close();
   server.close();

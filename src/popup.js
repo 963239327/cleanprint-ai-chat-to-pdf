@@ -431,6 +431,11 @@
     msgEl.className = 'license-msg ' + (shown.isOk ? 'ok' : 'err');
   }
 
+  // At the top, beside the FREE badge: licenseMsg is below the visible part of the popup (#68).
+  function toggleLicenseNotice(isUnchecked) {
+    document.getElementById('licenseNotice').classList.toggle('hidden', !isUnchecked || uiState.isPro);
+  }
+
   function savedKey(licence) {
     var key = licence && typeof licence.key === 'string' ? licence.key.trim() : '';
     return key.length >= 8 ? key : '';
@@ -520,6 +525,7 @@
             storageSet(clearPatch);
           } else if (vRes) {
             showLicenseMsg('keyOfflineMsg');
+            toggleLicenseNotice(true);
           }
         });
       }
@@ -688,6 +694,7 @@
       return;
     }
     root.CraftLeafSDK.verifyLicense('cleanPrintPro', key, { keyPrefix: 'CLEANPRO' }).then(function (result) {
+      if (result && result.reason !== 'network_error') toggleLicenseNotice(false);
       if (!result || !result.valid) {
         showLicenseMsg(result && result.reason === 'network_error' ? 'keyOfflineMsg' : 'keyInvalidMsg');
         return;

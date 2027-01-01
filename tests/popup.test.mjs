@@ -960,3 +960,54 @@ test('a reset in Options while Unlock retries the saved key is not undone (#67)'
   assert.equal(p.text('licenseMsg'), 'Please paste the Gumroad License Key from your receipt.');
   assert.equal(storedText(p.popup.window, p.api).includes(KEY), false);
 });
+
+test('an owner whose saved key could not be checked is told at the top; nobody else is (#68)', async () => {
+  const messages = {
+    en: 'Network unreachable — please connect to verify your Gumroad License Key.',
+    zh: '网络不可用，请联网后再验证 Gumroad 激活密钥。',
+  };
+  const notice = (p) => (p.$('licenseNotice').classList.contains('hidden') ? null : p.text('licenseNotice'));
+  const licenses = { [KEY]: OFFLINE, 'REFUNDED-KEY-1': REFUNDED };
+  const open = (lang, licence) => openPopup({ sdk: createSdk({ licenses }), storage: { [LANG]: lang, ...(licence && { [LICENSE]: licence }) } });
+  for (const [lang, other] of [['en', 'zh'], ['zh', 'en']]) {
+    const owner = await open(lang, { key: KEY });
+    assert.equal(notice(owner), messages[lang]);
+    await owner.click('langBtn');
+    assert.equal(notice(owner), messages[other]);
+
+    const free = await open(lang);
+    assert.equal(notice(free), null);
+    free.$('inpLicenseKey').value = KEY;
+    await free.click('btnVerifyKey');
+    assert.equal(notice(free), null, 'a key typed offline is answered beside the field');
+    assert.equal(notice(await open(lang, { unlocked: false })), null);
+    assert.equal(notice(await open(lang, { key: 'REFUNDED-KEY-1' })), null);
+  }
+
+  const owner = await open('en', { key: KEY });
+  await owner.click('btnVerifyKey');
+  assert.equal(notice(owner), messages.en, 'still offline');
+  owner.$('inpLicenseKey').value = 'REFUNDED-KEY-1';
+  await owner.click('btnVerifyKey');
+  assert.equal(notice(owner), null, 'Gumroad answered');
+
+  const back = await open('en', { key: KEY });
+  licenses[KEY] = VALID;
+  await back.click('btnVerifyKey');
+  assert.equal(back.text('tierBadge'), 'PRO');
+  assert.equal(notice(back), null);
+});
+
+test('a check on open that fails after the owner has unlocked shows no notice (#68)', async () => {
+  const sdk = createSdk({ licenses: { 'GOOD-KEY-1': VALID } });
+  const { verifyLicense } = sdk;
+  let failOpenCheck;
+  sdk.verifyLicense = (id, key, options) => (options ? verifyLicense(id, key, options) : new Promise((resolve) => { failOpenCheck = () => resolve(OFFLINE); }));
+  const p = await openPopup({ sdk, storage: { [LICENSE]: { key: KEY } } });
+  p.$('inpLicenseKey').value = 'GOOD-KEY-1';
+  await p.click('btnVerifyKey');
+  failOpenCheck();
+  await flush();
+  assert.equal(p.text('tierBadge'), 'PRO');
+  assert.equal(p.$('licenseNotice').classList.contains('hidden'), true);
+});
