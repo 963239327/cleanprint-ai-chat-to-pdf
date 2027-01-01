@@ -894,3 +894,28 @@ test('a valid key the browser could not save is reported, since Pro is gone on t
     assert.notEqual(again.text('tierBadge'), 'PRO', 'the next open has no saved key to check');
   }
 });
+
+test('messages follow the 中文 / EN button (#69)', async () => {
+  const sdk = createSdk({ licenses: { [KEY]: OFFLINE, 'REFUNDED-KEY-1': REFUNDED, 'GOOD-KEY-1': VALID } });
+  const p = await openPopup({ sdk, storage: { [LICENSE]: { key: KEY } } });
+  const bothWays = async (id, en, zh) => {
+    assert.match(p.text(id), en);
+    const className = p.$(id).className;
+    await p.click('langBtn');
+    assert.match(p.text(id), zh);
+    assert.equal(p.$(id).className, className);
+    await p.click('langBtn');
+    assert.match(p.text(id), en);
+  };
+  await bothWays('licenseMsg', /^Network unreachable/, /^网络不可用/);
+  p.$('inpLicenseKey').value = 'REFUNDED-KEY-1';
+  await p.click('btnVerifyKey');
+  await bothWays('licenseMsg', /^Invalid or refunded/, /无效或已退款/);
+  await p.click('btnClipTab');
+  await bothWays('queueFeedback', /^Paste your \$5\.99/, /^请在下方粘贴/);
+  p.$('inpLicenseKey').value = 'GOOD-KEY-1';
+  await p.click('btnVerifyKey');
+  await bothWays('queueFeedback', /^Pro Studio Unlocked/, /^Pro 专业/);
+  await p.click('btnClipTab');
+  await bothWays('queueFeedback', /Total items: 1$/, /当前共 1$/);
+});

@@ -142,6 +142,8 @@
     onStorePage: false,
     readerActive: false,
     lastStatus: null,
+    licenseMsg: null,
+    feedback: null,
     queueCount: 0,
     settings: {
       lowInk: true,
@@ -301,6 +303,8 @@
     });
     document.getElementById('langBtn').title = t('switchLang');
     if (uiState.lastStatus) renderStatusLine(uiState.lastStatus);
+    renderLicenseMsg();
+    renderQueueFeedback();
     document.getElementById('restrictedText').textContent = t(restrictedKey());
   }
 
@@ -398,16 +402,31 @@
     }
   }
 
-  function showQueueFeedback(msg, isWarn) {
-    var fb = document.getElementById('queueFeedback');
-    fb.textContent = msg;
-    fb.className = 'feedback-line' + (isWarn ? ' warn' : '');
+  // Messages are kept as keys, so switching language redraws them (#69).
+  function showQueueFeedback(key, isWarn, count) {
+    uiState.feedback = { key: key, isWarn: isWarn, count: count };
+    renderQueueFeedback();
   }
 
-  function showLicenseError(key) {
+  function renderQueueFeedback() {
+    var shown = uiState.feedback;
+    if (!shown) return;
+    var fb = document.getElementById('queueFeedback');
+    fb.textContent = t(shown.key) + (shown.count || '');
+    fb.className = 'feedback-line' + (shown.isWarn ? ' warn' : '');
+  }
+
+  function showLicenseMsg(key, isOk) {
+    uiState.licenseMsg = { key: key, isOk: isOk };
+    renderLicenseMsg();
+  }
+
+  function renderLicenseMsg() {
+    var shown = uiState.licenseMsg;
+    if (!shown) return;
     var msgEl = document.getElementById('licenseMsg');
-    msgEl.textContent = t(key);
-    msgEl.className = 'license-msg err';
+    msgEl.textContent = t(shown.key);
+    msgEl.className = 'license-msg ' + (shown.isOk ? 'ok' : 'err');
   }
 
   function openQueueStudio() {
@@ -493,7 +512,7 @@
             clearPatch[LICENSE_KEY] = null;
             storageSet(clearPatch);
           } else if (vRes) {
-            showLicenseError('keyOfflineMsg');
+            showLicenseMsg('keyOfflineMsg');
           }
         });
       }
@@ -578,7 +597,7 @@
       var picked = ev.target.value;
       if (picked !== 'standard' && !uiState.isPro) {
         ev.target.value = 'standard';
-        showQueueFeedback(t('proRequiredHint'), true);
+        showQueueFeedback('proRequiredHint', true);
         document.getElementById('inpLicenseKey').focus();
         return;
       }
@@ -589,7 +608,7 @@
     document.getElementById('chkRemoveHeaderFooter').addEventListener('change', function (ev) {
       if (!uiState.isPro) {
         ev.target.checked = false;
-        showQueueFeedback(t('proRequiredHint'), true);
+        showQueueFeedback('proRequiredHint', true);
         document.getElementById('inpLicenseKey').focus();
         return;
       }
@@ -599,23 +618,23 @@
 
     document.getElementById('btnClipTab').addEventListener('click', function () {
       if (!uiState.isPro) {
-        showQueueFeedback(t('proRequiredHint'), true);
+        showQueueFeedback('proRequiredHint', true);
         document.getElementById('inpLicenseKey').focus();
         return;
       }
       if (!uiState.canScriptTab) {
-        showQueueFeedback(t(restrictedKey()), true);
+        showQueueFeedback(restrictedKey(), true);
         return;
       }
       callTabPurifier('extractClip', true).then(function (res) {
         if (!res || !res.ok || !res.clip) {
-          showQueueFeedback(t('clipFailed'), true);
+          showQueueFeedback('clipFailed', true);
           return;
         }
         storageGet([QUEUE_KEY]).then(function (data) {
           var list = Array.isArray(data[QUEUE_KEY]) ? data[QUEUE_KEY] : [];
           if (list.length >= MAX_QUEUE) {
-            showQueueFeedback(t('queueFull'), true);
+            showQueueFeedback('queueFull', true);
             return;
           }
           list.push(res.clip);
@@ -623,12 +642,12 @@
           patch[QUEUE_KEY] = list;
           storageSet(patch).then(function (saved) {
             if (!saved) {
-              showQueueFeedback(t('notSaved'), true);
+              showQueueFeedback('notSaved', true);
               return;
             }
             uiState.queueCount = list.length;
             document.getElementById('queueCountBadge').textContent = String(list.length);
-            showQueueFeedback((res.fromSelection ? t('clippedSelOk') : t('clippedOk')) + list.length, false);
+            showQueueFeedback(res.fromSelection ? 'clippedSelOk' : 'clippedOk', false, list.length);
             if (api && api.runtime && api.runtime.sendMessage) {
               api.runtime.sendMessage({ type: 'SYNC_BADGE' });
             }
@@ -643,9 +662,8 @@
 
     document.getElementById('btnVerifyKey').addEventListener('click', function () {
       var rawKey = (document.getElementById('inpLicenseKey').value || '').trim();
-      var msgEl = document.getElementById('licenseMsg');
       if (!rawKey || !root.CraftLeafSDK) {
-        showLicenseError('keyInvalidMsg');
+        showLicenseMsg('keyInvalidMsg');
         return;
       }
       root.CraftLeafSDK.verifyLicense('cleanPrintPro', rawKey, { keyPrefix: 'CLEANPRO' }).then(function (result) {
@@ -658,20 +676,15 @@
             cachedAt: new Date().toISOString()
           };
           storageSet(patch).then(function (saved) {
-            if (saved) {
-              msgEl.textContent = t('keyValidMsg');
-              msgEl.className = 'license-msg ok';
-            } else {
-              showLicenseError('keyNotSaved');
-            }
+            showLicenseMsg(saved ? 'keyValidMsg' : 'keyNotSaved', saved);
             // Pro hides the box with licenseMsg, so the result is shown here too.
-            showQueueFeedback(t(saved ? 'keyValidMsg' : 'keyNotSaved'), !saved);
+            showQueueFeedback(saved ? 'keyValidMsg' : 'keyNotSaved', !saved);
             syncProControls();
             syncProVisualState();
             saveAndPushSettings();
           });
         } else {
-          showLicenseError(result && result.reason === 'network_error' ? 'keyOfflineMsg' : 'keyInvalidMsg');
+          showLicenseMsg(result && result.reason === 'network_error' ? 'keyOfflineMsg' : 'keyInvalidMsg');
         }
       });
     });
