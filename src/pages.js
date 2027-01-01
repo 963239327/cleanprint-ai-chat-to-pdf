@@ -38,7 +38,14 @@
     return wasReset;
   }
 
+  // The key of a stored licence record, or '' when it holds none worth checking.
+  function savedKey(licence) {
+    var key = licence && typeof licence.key === 'string' ? licence.key.trim() : '';
+    return key.length >= 8 ? key : '';
+  }
+
   root.CleanPrintPages = {
+    savedKey: savedKey,
     forgetIfReset: forgetIfReset,
     forgetCachedKeys: forgetCachedKeys,
     PRACTICE_URL: PRACTICE_URL,

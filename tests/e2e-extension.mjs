@@ -9,7 +9,8 @@
  * the saved file back: numbers 4-6, the nested steps once and in order, both three-line code samples with their line
  * breaks and indentation, the first inside step 5. The build before #32 (78e53f7) fails here with its flattened print.
  * Toolbar (#38): checkToolbarLayout measures the reader toolbar at 400–1280 px in en and zh and after scrolling.
- * Offline owner (#68): checkOfflineNotice opens the popup 372x600 with a saved key and Gumroad unreachable.
+ * Offline owner (#68, #71): checkOfflineNotice opens the popup 372x600, Options and Queue Studio with a saved key and
+ * Gumroad unreachable.
  * Tooling, not product code (D-018). Run: `npm run pack && node tests/e2e-extension.mjs`
  */
 import assert from 'node:assert/strict';
@@ -128,6 +129,16 @@ async function checkOfflineNotice(context, id) {
     assert.ok(m.y === 0 && m.top >= 0 && m.bottom <= 600 && m.left >= 0 && m.right <= 372 && m.seen && m.fits && m.wide <= 372, `${lang}: the notice is in sight (${JSON.stringify(m)})`);
     bottoms.push(Math.round(m.bottom));
     if (process.env.CLEANPRINT_SHOT_DIR) await page.screenshot({ path: path.join(process.env.CLEANPRINT_SHOT_DIR, `offline-popup-${lang}.png`) });
+    // Options and Queue Studio say it too (#71), here in a 1280x800 window.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    for (const [file, msgId] of [['options.html', 'optLicenseStatus'], ['queue-studio.html', 'studioGateMsg']]) {
+      await page.goto(`chrome-extension://${id}/${file}`);
+      await page.waitForFunction((el) => document.getElementById(el).textContent, msgId, { timeout: 5000 });
+      assert.match(await page.locator(`#${msgId}`).textContent(), words, file);
+      const b = await page.locator(`#${msgId}`).boundingBox();
+      assert.ok(b && b.y >= 0 && b.y + b.height <= 800 && b.x >= 0 && b.x + b.width <= 1280, `${lang} ${file}: the message is in sight (${JSON.stringify(b)})`);
+      if (process.env.CLEANPRINT_SHOT_DIR) await page.screenshot({ path: path.join(process.env.CLEANPRINT_SHOT_DIR, `offline-${file}-${lang}.png`) });
+    }
     await page.close();
   }
   const free = await open({ cleanprint_lang_v1: 'en' });
@@ -135,7 +146,7 @@ async function checkOfflineNotice(context, id) {
   assert.equal(await free.locator('#licenseNotice').isVisible(), false, 'no notice without a saved key');
   await free.evaluate(() => chrome.storage.local.remove('cleanprint_lang_v1'));
   await free.close();
-  return `in sight at the top (ends at ${bottoms.join(' and ')} px of 600 in en and zh)`;
+  return `in sight at the top (ends at ${bottoms.join(' and ')} px of 600 in en and zh), and Options and Queue Studio say it too`;
 }
 
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cleanprint-e2e-'));

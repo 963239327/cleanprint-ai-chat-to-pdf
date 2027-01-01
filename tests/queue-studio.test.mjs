@@ -721,3 +721,54 @@ test('a valid key the browser could not save unlocks this page only, and says so
     assert.equal(api.data[LICENSE], undefined);
   }
 });
+
+test('an owner whose saved key could not be checked is told why the gate is back, and can retry (#71)', async () => {
+  const messages = {
+    en: 'Network unreachable — connect to verify your Gumroad License Key.',
+    zh: '网络不可用，请联网后再验证 Gumroad 激活密钥。',
+  };
+  const storage = { [LICENSE]: { key: KEY } };
+  for (const [lang, message] of Object.entries(messages)) {
+    const { $ } = await openStudio({ sdk: createSdk({ licenses: { [KEY]: OFFLINE } }), storage: { ...storage, [LANG]: lang } });
+    assert.equal($('studioGateMsg').textContent, message);
+  }
+  for (const licence of [undefined, { unlocked: false }]) {
+    const free = await openStudio({ storage: licence && { [LICENSE]: licence } });
+    assert.equal(free.$('studioGateMsg').textContent, '');
+  }
+
+  const licenses = { [KEY]: OFFLINE };
+  const owner = await openStudio({ sdk: createSdk({ licenses }), storage });
+  await owner.click('btnStudioUnlock');
+  assert.equal(owner.$('studioGateMsg').textContent, messages.en);
+  licenses[KEY] = VALID;
+  await owner.click('btnStudioUnlock');
+  assert.equal(owner.gateShown(), false);
+  assert.equal(owner.api.data[LICENSE].key, KEY);
+});
+
+test('a check on open that fails late replaces no newer message, and a reset clears it (#71)', async () => {
+  const answers = [];
+  const sdk = { isUnlocked: () => false, verifyLicense: () => new Promise((resolve) => answers.push(resolve)) };
+  const printing = await openStudio({ sdk, storage: { [LICENSE]: { key: KEY } } });
+  await printing.click('btnPrintCombined');
+  answers[0](OFFLINE);
+  await flush();
+  assert.match(printing.$('studioGateMsg').textContent, /^Please unlock CleanPrint Pro/);
+
+  const reset = await openStudio({ sdk, storage: { [LICENSE]: { key: KEY } } });
+  await reset.click('btnStudioUnlock');
+  answers[1](OFFLINE);
+  await flush();
+  assert.match(reset.$('studioGateMsg').textContent, /^Network unreachable/);
+  const licence = { unlocked: false };
+  resetInOptions(reset.page.window, reset.api, LICENSE);
+  reset.api.storage.onChanged.dispatch({ [LICENSE]: { newValue: licence } }, 'local');
+  await flush();
+  assert.equal(reset.$('studioGateMsg').textContent, '');
+  answers[2](VALID);
+  await flush();
+  assert.equal(reset.gateShown(), true);
+  assert.equal(reset.$('studioGateMsg').textContent, 'Paste the Gumroad License Key from your CleanPrint Pro or All-Access receipt.');
+  assert.deepEqual(plain(reset.api.data[LICENSE]), licence);
+});

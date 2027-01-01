@@ -141,6 +141,41 @@
     statusEl.className = 'status-msg err';
   }
 
+  // An owner whose saved key could not be checked is told why the page says FREE (#71); a newer message stays.
+  function explainOffline() {
+    storageGet([LICENSE_KEY]).then(function (now) {
+      if (root.CleanPrintPages.savedKey(now[LICENSE_KEY]) && !document.getElementById('optLicenseStatus').textContent) {
+        showLicenseError('offline');
+      }
+    });
+  }
+
+  function unlockWith(key, isSaved) {
+    root.CraftLeafSDK.verifyLicense('cleanPrintPro', key).then(function (res) {
+      if (!res || !res.valid) {
+        showLicenseError(res && res.reason === 'network_error' ? 'offline' : 'invalid');
+        return;
+      }
+      if (!isSaved) {
+        unlocked(key, res.mode);
+        return;
+      }
+      storageGet([LICENSE_KEY]).then(function (now) {
+        if (root.CleanPrintPages.forgetIfReset(now[LICENSE_KEY])) showLicenseError('needKey');
+        else unlocked(key, res.mode);
+      });
+    });
+  }
+
+  function unlocked(key, mode) {
+    var patch = {};
+    patch[LICENSE_KEY] = { key: key, mode: mode, cachedAt: new Date().toISOString() };
+    storageSet(patch).then(function (saved) {
+      renderLicenseUi({ unlocked: true, mode: 'gumroad', key: key });
+      if (!saved) showLicenseError('keyNotSaved');
+    });
+  }
+
   function initOptions() {
     var sdkUnlocked = Boolean(root.CraftLeafSDK && root.CraftLeafSDK.isUnlocked('cleanPrintPro', 'CLEANPRO'));
 
@@ -158,9 +193,9 @@
       root.CleanPrintPages.forgetIfReset(lic);
       if (sdkUnlocked) {
         renderLicenseUi({ unlocked: true, mode: 'gumroad' });
-      } else if (lic && typeof lic.key === 'string' && lic.key.trim().length >= 8 && root.CraftLeafSDK) {
+      } else if (root.CleanPrintPages.savedKey(lic) && root.CraftLeafSDK) {
         renderLicenseUi(null);
-        root.CraftLeafSDK.verifyLicense('cleanPrintPro', lic.key.trim()).then(function (vRes) {
+        root.CraftLeafSDK.verifyLicense('cleanPrintPro', root.CleanPrintPages.savedKey(lic)).then(function (vRes) {
           if (vRes && vRes.valid) {
             storageGet([LICENSE_KEY]).then(function (now) {
               if (!root.CleanPrintPages.forgetIfReset(now[LICENSE_KEY])) renderLicenseUi({ unlocked: true, mode: 'gumroad' });
@@ -169,6 +204,8 @@
             var clearPatch = {};
             clearPatch[LICENSE_KEY] = null;
             storageSet(clearPatch);
+          } else if (vRes) {
+            explainOffline();
           }
         });
       } else {
@@ -177,32 +214,20 @@
     });
 
     document.getElementById('optBtnVerify').addEventListener('click', function () {
-      var raw = (document.getElementById('optLicenseInput').value || '').trim();
-      var statusEl = document.getElementById('optLicenseStatus');
-      if (!raw || !root.CraftLeafSDK) {
-        statusEl.textContent = t('needKey');
-        statusEl.className = 'status-msg err';
+      var typed = (document.getElementById('optLicenseInput').value || '').trim();
+      if (!root.CraftLeafSDK) {
+        showLicenseError('needKey');
         return;
       }
-      root.CraftLeafSDK.verifyLicense('cleanPrintPro', raw).then(function (res) {
-        if (res && res.valid) {
-          var licObj = {
-            key: raw,
-            mode: res.mode,
-            cachedAt: new Date().toISOString()
-          };
-          var patch = {};
-          patch[LICENSE_KEY] = licObj;
-          storageSet(patch).then(function (saved) {
-            renderLicenseUi({ unlocked: true, mode: 'gumroad', key: raw });
-            if (!saved) showLicenseError('keyNotSaved');
-          });
-        } else {
-          statusEl.textContent = res && res.reason === 'network_error'
-            ? t('offline')
-            : t('invalid');
-          statusEl.className = 'status-msg err';
-        }
+      if (typed) {
+        unlockWith(typed, false);
+        return;
+      }
+      // An owner whose key could not be checked on open can retry without pasting it again, as in the popup (#67).
+      storageGet([LICENSE_KEY]).then(function (stored) {
+        var key = root.CleanPrintPages.savedKey(stored[LICENSE_KEY]);
+        if (key) unlockWith(key, true);
+        else showLicenseError('needKey');
       });
     });
 

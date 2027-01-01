@@ -436,11 +436,6 @@
     document.getElementById('licenseNotice').classList.toggle('hidden', !isUnchecked || uiState.isPro);
   }
 
-  function savedKey(licence) {
-    var key = licence && typeof licence.key === 'string' ? licence.key.trim() : '';
-    return key.length >= 8 ? key : '';
-  }
-
   function openQueueStudio() {
     if (api && api.tabs && api.tabs.create) {
       api.tabs.create({ url: api.runtime.getURL('queue-studio.html') });
@@ -510,8 +505,8 @@
       // Up to 1.1.11, Reset Key left the SDK's copy behind (#51).
       root.CleanPrintPages.forgetIfReset(licObj);
       uiState.isPro = Boolean(sdkUnlocked);
-      if (!uiState.isPro && savedKey(licObj) && root.CraftLeafSDK) {
-        root.CraftLeafSDK.verifyLicense('cleanPrintPro', savedKey(licObj)).then(function (vRes) {
+      if (!uiState.isPro && root.CleanPrintPages.savedKey(licObj) && root.CraftLeafSDK) {
+        root.CraftLeafSDK.verifyLicense('cleanPrintPro', root.CleanPrintPages.savedKey(licObj)).then(function (vRes) {
           if (vRes && vRes.valid) {
             storageGet([LICENSE_KEY]).then(function (now) {
               if (root.CleanPrintPages.forgetIfReset(now[LICENSE_KEY])) return;
@@ -681,7 +676,7 @@
       }
       // An owner whose key was not checked on open, e.g. offline, can retry without pasting it again (#67).
       storageGet([LICENSE_KEY]).then(function (stored) {
-        var key = savedKey(stored[LICENSE_KEY]);
+        var key = root.CleanPrintPages.savedKey(stored[LICENSE_KEY]);
         if (key) unlockWith(key, true);
         else showLicenseMsg('needKey');
       });

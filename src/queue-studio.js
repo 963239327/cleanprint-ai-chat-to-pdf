@@ -585,20 +585,53 @@
     renderBinderSheet();
   }
 
-  function hasLicenceKey(lic) {
-    return Boolean(lic && typeof lic.key === 'string' && lic.key.trim().length >= 8);
+  function showGateMsg(key) {
+    document.getElementById('studioGateMsg').textContent = key ? t(key) : '';
   }
 
   // Pro comes from a saved licence key that Gumroad verifies, never from other fields of the stored record.
   function unlockWithSavedKey(lic) {
-    if (studioState.isPro || !hasLicenceKey(lic) || !root.CraftLeafSDK) return;
-    root.CraftLeafSDK.verifyLicense('cleanPrintPro', lic.key.trim()).then(function (vRes) {
-      if (!vRes || !vRes.valid) return;
+    var key = root.CleanPrintPages.savedKey(lic);
+    if (studioState.isPro || !key || !root.CraftLeafSDK) return;
+    root.CraftLeafSDK.verifyLicense('cleanPrintPro', key).then(function (vRes) {
+      if (!vRes || (!vRes.valid && vRes.reason !== 'network_error')) return;
       storageGet([LICENSE_KEY]).then(function (now) {
         if (root.CleanPrintPages.forgetIfReset(now[LICENSE_KEY])) return;
-        studioState.isPro = true;
-        renderAll();
+        if (vRes.valid) {
+          studioState.isPro = true;
+          renderAll();
+        } else if (root.CleanPrintPages.savedKey(now[LICENSE_KEY]) && !document.getElementById('studioGateMsg').textContent) {
+          // The owner is told why the gate is back (#71); a newer message stays.
+          showGateMsg('offline');
+        }
       });
+    });
+  }
+
+  function unlockWith(key, isSaved) {
+    root.CraftLeafSDK.verifyLicense('cleanPrintPro', key).then(function (res) {
+      if (!res || !res.valid) {
+        showGateMsg(res && res.reason === 'network_error' ? 'offline' : 'invalid');
+        return;
+      }
+      if (!isSaved) {
+        unlocked(key, res.mode);
+        return;
+      }
+      storageGet([LICENSE_KEY]).then(function (now) {
+        if (root.CleanPrintPages.forgetIfReset(now[LICENSE_KEY])) showGateMsg('needKey');
+        else unlocked(key, res.mode);
+      });
+    });
+  }
+
+  function unlocked(key, mode) {
+    studioState.isPro = true;
+    var patch = {};
+    patch[LICENSE_KEY] = { key: key, mode: mode, cachedAt: new Date().toISOString() };
+    storageSet(patch).then(function (saved) {
+      renderAll();
+      if (!saved) document.getElementById('printStatusHint').textContent = t('keyNotSaved');
     });
   }
 
@@ -624,12 +657,13 @@
             renderAll();
           }
           if (changes[LICENSE_KEY]) {
-            if (hasLicenceKey(changes[LICENSE_KEY].newValue)) {
+            if (root.CleanPrintPages.savedKey(changes[LICENSE_KEY].newValue)) {
               unlockWithSavedKey(changes[LICENSE_KEY].newValue);
             } else {
               // Reset Key, or the popup removed a key Gumroad rejected
               root.CleanPrintPages.forgetIfReset(changes[LICENSE_KEY].newValue);
               studioState.isPro = false;
+              showGateMsg('');
               renderAll();
             }
           }
@@ -696,26 +730,20 @@
     });
 
     document.getElementById('btnStudioUnlock').addEventListener('click', function () {
-      var raw = (document.getElementById('inpStudioKey').value || '').trim();
-      var msg = document.getElementById('studioGateMsg');
-      if (!raw || !root.CraftLeafSDK) {
-        msg.textContent = t('needKey');
+      var typed = (document.getElementById('inpStudioKey').value || '').trim();
+      if (!root.CraftLeafSDK) {
+        showGateMsg('needKey');
         return;
       }
-      root.CraftLeafSDK.verifyLicense('cleanPrintPro', raw).then(function (res) {
-        if (res && res.valid) {
-          studioState.isPro = true;
-          var patch = {};
-          patch[LICENSE_KEY] = { key: raw, mode: res.mode, cachedAt: new Date().toISOString() };
-          storageSet(patch).then(function (saved) {
-            renderAll();
-            if (!saved) document.getElementById('printStatusHint').textContent = t('keyNotSaved');
-          });
-        } else {
-          msg.textContent = res && res.reason === 'network_error'
-            ? t('offline')
-            : t('invalid');
-        }
+      if (typed) {
+        unlockWith(typed, false);
+        return;
+      }
+      // An owner whose key could not be checked on open can retry without pasting it again, as in the popup (#67).
+      storageGet([LICENSE_KEY]).then(function (stored) {
+        var key = root.CleanPrintPages.savedKey(stored[LICENSE_KEY]);
+        if (key) unlockWith(key, true);
+        else showGateMsg('needKey');
       });
     });
 

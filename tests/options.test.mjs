@@ -373,3 +373,56 @@ test('a key or a reset the browser could not save is reported, never shown as do
     assert.equal(licenseUi(owner.$).pro, false);
   }
 });
+
+test('an owner whose saved key could not be checked is told why, and can retry with an empty field (#71)', async () => {
+  const messages = {
+    en: 'Network unreachable — please connect to verify your Gumroad License Key.',
+    zh: '网络不可用，请联网后再验证 Gumroad 激活密钥。',
+  };
+  const storage = { [LICENSE]: { key: KEY } };
+  for (const [lang, message] of Object.entries(messages)) {
+    const { $ } = await openOptions({ sdk: createSdk({ licenses: { [KEY]: OFFLINE } }), storage: { ...storage, [LANG]: lang } });
+    assert.deepEqual([$('optLicenseStatus').textContent, $('optLicenseStatus').className], [message, 'status-msg err']);
+  }
+  for (const licence of [undefined, { unlocked: false }]) {
+    const free = await openOptions({ storage: licence && { [LICENSE]: licence } });
+    assert.equal(free.$('optLicenseStatus').textContent, '');
+    await free.click('optBtnVerify');
+    assert.equal(free.$('optLicenseStatus').textContent, 'Please paste the Gumroad License Key from your receipt.');
+  }
+
+  const licenses = { [KEY]: OFFLINE };
+  const owner = await openOptions({ sdk: createSdk({ licenses }), storage });
+  await owner.click('optBtnVerify');
+  assert.equal(owner.$('optLicenseStatus').textContent, messages.en);
+  licenses[KEY] = VALID;
+  await owner.click('optBtnVerify');
+  assert.deepEqual(licenseUi(owner.$), { badge: 'PRO LIFETIME UNLOCKED', pro: true, resetVisible: true });
+  assert.equal(owner.$('optLicenseStatus').className, 'status-msg ok');
+  assert.equal(owner.api.data[LICENSE].key, KEY);
+});
+
+test('a check on open that fails late replaces no newer message, and says nothing after a reset (#71)', async () => {
+  const answers = [];
+  const sdk = { isUnlocked: () => false, verifyLicense: () => new Promise((resolve) => answers.push(resolve)) };
+  const unlocked = await openOptions({ sdk, storage: { [LICENSE]: { key: KEY } } });
+  unlocked.$('optLicenseInput').value = KEY;
+  await unlocked.click('optBtnVerify');
+  answers[1](VALID);
+  await flush();
+  answers[0](OFFLINE);
+  await flush();
+  assert.match(unlocked.$('optLicenseStatus').textContent, /^Active Gumroad Pro License verified/);
+
+  const reset = await openOptions({ sdk, storage: { [LICENSE]: { key: KEY } } });
+  await reset.click('optBtnVerify');
+  resetInOptions(reset.page.window, reset.api, LICENSE);
+  answers[2](OFFLINE);
+  await flush();
+  assert.equal(reset.$('optLicenseStatus').textContent, '');
+  answers[3](VALID);
+  await flush();
+  assert.equal(reset.$('optLicenseStatus').textContent, 'Please paste the Gumroad License Key from your receipt.');
+  assert.equal(licenseUi(reset.$).pro, false);
+  assert.deepEqual(plain(reset.api.data[LICENSE]), { unlocked: false });
+});
