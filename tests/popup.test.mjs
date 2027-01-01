@@ -873,3 +873,24 @@ test('a reset in Options while the popup waits for Gumroad leaves no key and no 
   assert.equal($('tierBadge').className, locked);
   assert.equal(storedText(popup.window, api).includes(KEY), false);
 });
+
+test('a valid key the browser could not save is reported, since Pro is gone on the next open (#66)', async () => {
+  const messages = {
+    en: 'Pro is on for now, but the browser could not save your key. Remove a clip to free space, then enter the key again.',
+    zh: '本次已激活 Pro，但浏览器没能保存密钥。请先移除一条剪藏腾出空间，再重新输入密钥。',
+  };
+  for (const [lang, style] of [['en', 'callback-empty'], ['zh', 'reject'], ['en', 'throw']]) {
+    const p = await openPopup({ sdk: null, storage: { [LANG]: lang }, beforeLoad: (ctx) => loadRealSdk(ctx.popup) });
+    p.api.storage.local.writeStyle = style;
+    p.$('inpLicenseKey').value = KEY;
+    await p.click('btnVerifyKey');
+    await flush(20);
+    assert.equal(p.text('tierBadge'), 'PRO', style);
+    assert.deepEqual(p.feedback(), [messages[lang], 'feedback-line warn'], style);
+
+    const saved = Object.fromEntries(Object.entries(p.popup.window.localStorage));
+    const again = await openPopup({ sdk: null, storage: p.api.data, beforeLoad: (ctx) => loadRealSdk(ctx.popup, { saved }) });
+    await flush(20);
+    assert.notEqual(again.text('tierBadge'), 'PRO', 'the next open has no saved key to check');
+  }
+});

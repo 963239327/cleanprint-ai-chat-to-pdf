@@ -311,8 +311,11 @@ test('storage failures fall back to defaults and never block the page', async ()
     assert.equal($('optFontSize').value, '12', style);
 
     api.storage.local.style = style === 'promise-empty' ? 'promise' : style;
+    await click('optBtnSavePrefs');
     await click('optBtnDeactivate');
-    assert.equal($('optLicenseStatus').textContent, 'License cleared on this browser profile.', style);
+    const works = style === 'promise-empty';
+    assert.equal($('optSaveToast').textContent.startsWith('Not saved'), !works, style);
+    assert.equal($('optLicenseStatus').textContent === 'License cleared on this browser profile.', works, style);
   }
 });
 
@@ -340,4 +343,33 @@ test('evaluated without a page (no window or document) the script does nothing',
   const realm = createRealm({ chrome: api });
   runScript('options.js', realm);
   assert.deepEqual(plain(api.calls), []);
+});
+
+test('a key or a reset the browser could not save is reported, never shown as done (#66)', async () => {
+  const messages = {
+    en: [/^Pro is on for now, but the browser could not save your key/, /^Not cleared: .*the key is still stored here/],
+    zh: [/^本次已激活 Pro，但浏览器没能保存密钥/, /^没有清除：.*密钥仍在本机/],
+  };
+  for (const [lang, [keyLost, notCleared]] of Object.entries(messages)) {
+    const sdk = () => createSdk({ licenses: { [KEY]: VALID } });
+    const entering = await openOptions({ sdk: sdk(), storage: { [LANG]: lang } });
+    entering.api.storage.local.writeStyle = 'callback-empty';
+    entering.$('optLicenseInput').value = KEY;
+    await entering.click('optBtnVerify');
+    assert.equal(licenseUi(entering.$).pro, true);
+    assert.match(entering.$('optLicenseStatus').textContent, keyLost);
+    assert.equal(entering.$('optLicenseStatus').className, 'status-msg err');
+
+    const owner = await openOptions({ sdk: sdk(), storage: { [LANG]: lang, [LICENSE]: { key: KEY } } });
+    owner.api.storage.local.writeStyle = 'reject';
+    await owner.click('optBtnDeactivate');
+    assert.match(owner.$('optLicenseStatus').textContent, notCleared);
+    assert.equal(owner.$('optLicenseStatus').className, 'status-msg err');
+    assert.equal(licenseUi(owner.$).resetVisible, true, 'Reset Key can be pressed again');
+
+    owner.api.storage.local.writeStyle = 'callback';
+    await owner.click('optBtnDeactivate');
+    assert.deepEqual(owner.api.data[LICENSE], { unlocked: false });
+    assert.equal(licenseUi(owner.$).pro, false);
+  }
 });

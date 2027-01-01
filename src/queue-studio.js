@@ -53,6 +53,7 @@
       savedDocx1: 'Saved ', savedDocx2: ' clip(s) as one .docx file.',
       confirmClear: 'Remove all {count} clips from the queue? This cannot be undone.',
       notSaved: 'Not saved: the queue is out of space. Print or remove a clip first.',
+      keyNotSaved: 'Pro is on for now, but the browser could not save your key. Remove a clip to free space, then enter the key again.',
       queueFull: 'Queue is full (40 clips). Remove one first; nothing was replaced.'
     },
     zh: {
@@ -78,6 +79,7 @@
       savedDocx1: '已把 ', savedDocx2: ' 条剪藏保存为一个 .docx 文件。',
       confirmClear: '要从队列中移除全部 {count} 条剪藏吗？此操作无法撤销。',
       notSaved: '没有保存：队列空间已满。请先打印或移除一条剪藏。',
+      keyNotSaved: '本次已激活 Pro，但浏览器没能保存密钥。请先移除一条剪藏腾出空间，再重新输入密钥。',
       queueFull: '队列已满（40 条）。请先移除一条；现有内容没有被替换。',
       title: 'CleanPrint Pro — 多文章打印队列与小册子工作室',
       sbTitle: 'CleanPrint 队列工作室',
@@ -705,8 +707,9 @@
           studioState.isPro = true;
           var patch = {};
           patch[LICENSE_KEY] = { key: raw, mode: res.mode, cachedAt: new Date().toISOString() };
-          storageSet(patch).then(function () {
+          storageSet(patch).then(function (saved) {
             renderAll();
+            if (!saved) document.getElementById('printStatusHint').textContent = t('keyNotSaved');
           });
         } else {
           msg.textContent = res && res.reason === 'network_error'

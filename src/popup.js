@@ -72,6 +72,7 @@
       statusLocal: ' · Local Mode',
       clipFailed: 'Could not extract readable blocks from this tab.',
       notSaved: 'Not saved: the queue is out of space. Print or remove a clip first.',
+      keyNotSaved: 'Pro is on for now, but the browser could not save your key. Remove a clip to free space, then enter the key again.',
       queueFull: 'Queue is full (40 clips). Remove one in Queue & TOC first; nothing was replaced.',
       rateAsk: 'Enjoying CleanPrint? Rate it in the store →',
       rateDismiss: 'Dismiss'
@@ -126,6 +127,7 @@
       statusLocal: ' · 本地模式',
       clipFailed: '无法从此标签页提取可读内容。',
       notSaved: '没有保存：队列空间已满。请先打印或移除一条剪藏。',
+      keyNotSaved: '本次已激活 Pro，但浏览器没能保存密钥。请先移除一条剪藏腾出空间，再重新输入密钥。',
       queueFull: '队列已满（40 条）。请先在「合并打印台」里移除一条；现有内容没有被替换。',
       rateAsk: '觉得 CleanPrint 好用？去商店给个评分 →',
       rateDismiss: '关闭提示'
@@ -166,7 +168,7 @@
 
   // Resolves to false when the browser did not save, e.g. extension storage is full (#54).
   function storageSet(obj) {
-    if (!api || !api.storage || !api.storage.local) return Promise.resolve();
+    if (!api || !api.storage || !api.storage.local) return Promise.resolve(true);
     return new Promise(function (resolve) {
       try {
         var p = api.storage.local.set(obj, function () { resolve(!(api.runtime && api.runtime.lastError)); });
@@ -655,10 +657,15 @@
             mode: result.mode,
             cachedAt: new Date().toISOString()
           };
-          storageSet(patch).then(function () {
-            msgEl.textContent = t('keyValidMsg');
-            msgEl.className = 'license-msg ok';
-            showQueueFeedback(t('keyValidMsg'), false);
+          storageSet(patch).then(function (saved) {
+            if (saved) {
+              msgEl.textContent = t('keyValidMsg');
+              msgEl.className = 'license-msg ok';
+            } else {
+              showLicenseError('keyNotSaved');
+            }
+            // Pro hides the box with licenseMsg, so the result is shown here too.
+            showQueueFeedback(t(saved ? 'keyValidMsg' : 'keyNotSaved'), !saved);
             syncProControls();
             syncProVisualState();
             saveAndPushSettings();

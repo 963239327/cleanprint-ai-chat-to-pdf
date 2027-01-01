@@ -22,7 +22,10 @@
       offline: 'Network unreachable — please connect to verify your Gumroad License Key.',
       invalid: 'Invalid or refunded Gumroad License Key. Expected XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX.',
       cleared: 'License cleared on this browser profile.',
-      saved: '✓ Saved!'
+      saved: '✓ Saved!',
+      keyNotSaved: 'Pro is on for now, but the browser could not save your key. Remove a clip to free space, then enter the key again.',
+      notCleared: 'Not cleared: the browser could not save the change, so the key is still stored here. Free some space, then press Reset Key again.',
+      prefsNotSaved: 'Not saved: the browser could not store the change. Free some space, then try again.'
     },
     zh: {
       badgePro: 'PRO 终身版已解锁',
@@ -33,6 +36,9 @@
       invalid: 'Gumroad 激活密钥无效或已退款。格式应为 XXXXXXXX-XXXX-XXXX-XXXX-XXXXXXXXXXXX。',
       cleared: '已在此浏览器配置中清除激活密钥。',
       saved: '✓ 已保存！',
+      keyNotSaved: '本次已激活 Pro，但浏览器没能保存密钥。请先移除一条剪藏腾出空间，再重新输入密钥。',
+      notCleared: '没有清除：浏览器没能保存更改，密钥仍在本机。请先腾出空间，再点一次「重置密钥」。',
+      prefsNotSaved: '没有保存：浏览器没能保存更改。请先腾出空间，再试一次。',
       title: 'CleanPrint 网页与 AI 对话转 PDF — 设置与激活',
       appName: 'CleanPrint 网页与 AI 对话转 PDF',
       headerSub: 'v1.1.0 · 100% 本地运行的 Manifest V3 扩展 · CraftLeaf Studio 出品',
@@ -96,15 +102,16 @@
     });
   }
 
+  // Resolves to false when the browser did not save, e.g. extension storage is full (#54).
   function storageSet(obj) {
-    if (!api || !api.storage || !api.storage.local) return Promise.resolve();
+    if (!api || !api.storage || !api.storage.local) return Promise.resolve(true);
     return new Promise(function (resolve) {
       try {
-        var p = api.storage.local.set(obj, function () { resolve(); });
+        var p = api.storage.local.set(obj, function () { resolve(!(api.runtime && api.runtime.lastError)); });
         if (p && typeof p.then === 'function') {
-          p.then(function () { resolve(); }).catch(function () { resolve(); });
+          p.then(function () { resolve(true); }).catch(function () { resolve(false); });
         }
-      } catch (_e) { resolve(); }
+      } catch (_e) { resolve(false); }
     });
   }
 
@@ -126,6 +133,12 @@
       badge.classList.remove('pro');
       resetBtn.classList.add('hidden');
     }
+  }
+
+  function showLicenseError(key) {
+    var statusEl = document.getElementById('optLicenseStatus');
+    statusEl.textContent = t(key);
+    statusEl.className = 'status-msg err';
   }
 
   function initOptions() {
@@ -180,8 +193,9 @@
           };
           var patch = {};
           patch[LICENSE_KEY] = licObj;
-          storageSet(patch).then(function () {
+          storageSet(patch).then(function (saved) {
             renderLicenseUi({ unlocked: true, mode: 'gumroad', key: raw });
+            if (!saved) showLicenseError('keyNotSaved');
           });
         } else {
           statusEl.textContent = res && res.reason === 'network_error'
@@ -196,7 +210,11 @@
       root.CleanPrintPages.forgetCachedKeys();
       var patch = {};
       patch[LICENSE_KEY] = { unlocked: false };
-      storageSet(patch).then(function () {
+      storageSet(patch).then(function (saved) {
+        if (!saved) {
+          showLicenseError('notCleared');
+          return;
+        }
         document.getElementById('optLicenseInput').value = '';
         document.getElementById('optLicenseStatus').textContent = t('cleared');
         document.getElementById('optLicenseStatus').className = 'status-msg';
@@ -217,10 +235,11 @@
         });
         var patch = {};
         patch[SETTINGS_KEY] = updated;
-        storageSet(patch).then(function () {
+        storageSet(patch).then(function (saved) {
           var toast = document.getElementById('optSaveToast');
-          toast.textContent = t('saved');
-          setTimeout(function () { toast.textContent = ''; }, 2200);
+          toast.textContent = t(saved ? 'saved' : 'prefsNotSaved');
+          toast.classList.toggle('err', !saved);
+          if (saved) setTimeout(function () { toast.textContent = ''; }, 2200);
         });
       });
     });

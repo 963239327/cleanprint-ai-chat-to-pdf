@@ -706,3 +706,18 @@ test('combined prints and Word exports count toward the rating ask; gated clicks
   await fresh.click('btnPrintCombined');
   assert.equal(fresh.api.data[EXPORTS], 1);
 });
+
+test('a valid key the browser could not save unlocks this page only, and says so (#66)', async () => {
+  for (const [language, style, message] of [
+    ['en', 'callback-empty', /^Pro is on for now, but the browser could not save your key/],
+    ['zh', 'reject', /^本次已激活 Pro，但浏览器没能保存密钥/],
+  ]) {
+    const { $, api, click, gateShown } = await openStudio({ language, sdk: createSdk({ licenses: { [KEY]: VALID } }), storage: { [QUEUE]: [clip(1)] } });
+    api.storage.local.writeStyle = style;
+    $('inpStudioKey').value = KEY;
+    await click('btnStudioUnlock');
+    assert.equal(gateShown(), false);
+    assert.match($('printStatusHint').textContent, message);
+    assert.equal(api.data[LICENSE], undefined);
+  }
+});
