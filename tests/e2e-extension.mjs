@@ -11,7 +11,7 @@
  * Toolbar (#38): checkToolbarLayout measures the reader toolbar at 400–1280 px in en and zh and after scrolling.
  * Offline owner (#68, #71): checkOfflineNotice opens the popup 372x600, Options and Queue Studio with a saved key and
  * Gumroad unreachable.
- * Queue messages (#73): checkQueueMessages clicks in Queue Studio at 1280x720 with 40 clips, with storage.local
+ * Queue messages (#73, #74): checkQueueMessages clicks in Queue Studio at 1280x720 with 40 clips, with storage.local
  * filled to the cap, and with an empty queue, and checks that each message can be seen.
  * Tooling, not product code (D-018). Run: `npm run pack && node tests/e2e-extension.mjs`
  */
@@ -151,7 +151,8 @@ async function checkOfflineNotice(context, id) {
   return `in sight at the top (ends at ${bottoms.join(' and ')} px of 600 in en and zh), and Options and Queue Studio say it too`;
 }
 
-// #73: what a click in Queue Studio answers can be seen without scrolling in a 1280x720 window.
+// #73: what a click in Queue Studio answers can be seen without scrolling in a 1280x720 window. #74: on full storage a
+// double click on + Sample Pack leaves the stored clips on screen, not the samples that could not be saved.
 async function checkQueueMessages(context, id) {
   const clips = (n) => Array.from({ length: n }, (_, i) => ({ id: `q${i}`, title: `Queued ${i + 1}`, domain: 'q.example', platform: 'Web', url: 'https://q.example/', wordCount: 2, estPages: 1, blocks: [{ type: 'paragraph', text: `Clip ${i + 1}.` }] }));
   for (const lang of ['en', 'zh']) {
@@ -188,7 +189,7 @@ async function checkQueueMessages(context, id) {
       await local.set({ e2e_filler: '' });
       await local.set({ e2e_filler: 'x'.repeat(local.QUOTA_BYTES - (await local.getBytesInUse(null)) - 200) });
     });
-    await page.click('#btnLoadSample');
+    await page.dblclick('#btnLoadSample');
     await seen('queueMsg', lang === 'en' ? /^Not saved/ : /^没有保存/, 'not-saved');
     await page.waitForTimeout(300);
     const counts = await page.evaluate(async () => [
@@ -196,7 +197,7 @@ async function checkQueueMessages(context, id) {
       document.querySelectorAll('.binder-chapter').length,
       (await chrome.storage.local.get('cleanprint_queue_v1')).cleanprint_queue_v1.length,
     ]);
-    assert.deepEqual(counts, [4, 4, 4], 'the screen shows the stored queue after a click that could not be saved');
+    assert.deepEqual(counts, [4, 4, 4], 'the screen shows the stored queue after a double click that could not be saved');
 
     await openWith({ cleanprint_license_v1: { key: 'E2E00000-0000-0000-0000-000000000000' } });
     await page.waitForFunction(() => document.getElementById('proGateBox').classList.contains('hidden'), null, { timeout: 5000 });

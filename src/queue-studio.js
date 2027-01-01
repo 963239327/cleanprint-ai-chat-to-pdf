@@ -382,20 +382,26 @@
     if (node.textContent === t('notSaved') || node.textContent === t('queueFull')) node.textContent = '';
   }
 
-  // Shows the new queue at once and goes back to the previous one when it could not be saved (#54).
+  // The queue as stored. The list on screen can be ahead of it while a save is pending.
+  var savedClips = [];
+
+  // Shows the new queue at once and goes back to the stored one when it could not be saved (#54, #74).
   function applyClips(next) {
-    var before = studioState.clips;
     var patch = {};
     patch[QUEUE_KEY] = next;
     studioState.clips = next;
     renderAll();
     return storageSet(patch).then(function (saved) {
       if (!saved) {
-        studioState.clips = before;
-        renderAll();
+        // A newer list on screen has its own save pending and settles itself.
+        if (studioState.clips === next) {
+          studioState.clips = savedClips;
+          renderAll();
+        }
         say('queueMsg', t('notSaved'));
         return;
       }
+      savedClips = next;
       clearQueueMsg();
       if (api && api.runtime && api.runtime.sendMessage) {
         api.runtime.sendMessage({ type: 'SYNC_BADGE' });
@@ -656,7 +662,7 @@
       applyLanguage();
       root.CleanPrintPages.forgetIfReset(data[LICENSE_KEY]);
       studioState.isPro = Boolean(sdkUnlocked);
-      studioState.clips = Array.isArray(data[QUEUE_KEY]) ? data[QUEUE_KEY] : [];
+      savedClips = studioState.clips = Array.isArray(data[QUEUE_KEY]) ? data[QUEUE_KEY] : [];
       renderAll();
       unlockWithSavedKey(data[LICENSE_KEY]);
     });
@@ -665,7 +671,7 @@
       api.storage.onChanged.addListener(function (changes, area) {
         if (area === 'local') {
           if (changes[QUEUE_KEY]) {
-            studioState.clips = Array.isArray(changes[QUEUE_KEY].newValue) ? changes[QUEUE_KEY].newValue : [];
+            savedClips = studioState.clips = Array.isArray(changes[QUEUE_KEY].newValue) ? changes[QUEUE_KEY].newValue : [];
             renderAll();
             clearQueueMsg();
           }

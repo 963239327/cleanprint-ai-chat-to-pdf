@@ -654,6 +654,35 @@ test('a change the browser could not store is undone and reported (#54)', async 
   }
 });
 
+test('two quick changes on full storage end on the stored queue, whichever of them was saved (#74)', async () => {
+  const quick = async (outcomes, before) => {
+    const studio = await openStudio({ sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: [clip(1), clip(2)] } });
+    await before?.(studio);
+    const { local } = studio.api.storage;
+    const { set } = local;
+    local.set = (...args) => {
+      local.writeStyle = outcomes.shift();
+      return set.apply(local, args);
+    };
+    studio.$('btnLoadSample').click();
+    studio.$('btnLoadSample').click();
+    await flush();
+    const shown = studio.texts('.binder-chapter .chapter-title').length;
+    assert.equal(studio.$('lblClipCount').textContent, String(shown));
+    assert.equal(studio.api.data[QUEUE].length, shown, 'the screen shows what is stored');
+    return [shown, studio.$('queueMsg').textContent];
+  };
+  const notSaved = 'Not saved: the queue is out of space. Remove a clip first.';
+  assert.deepEqual(await quick(['callback-empty', 'callback-empty']), [2, notSaved]);
+  assert.deepEqual(await quick(['callback', 'callback-empty']), [4, notSaved]);
+  assert.deepEqual(await quick(['callback-empty', 'callback']), [4, '']);
+
+  // The stored queue changed after the page opened: here, and in another extension page.
+  assert.deepEqual(await quick(['callback-empty', 'callback-empty'], (s) => s.click('btnClearQueue')), [0, notSaved]);
+  const fromPopup = ({ api }) => { api.storage.local.set({ [QUEUE]: [clip(1), clip(2), clip(3)] }, () => {}); return flush(); };
+  assert.deepEqual(await quick(['callback-empty', 'callback-empty'], fromPopup), [3, notSaved]);
+});
+
 test('without extension APIs the studio still previews the sample pack', async () => {
   const { $, click } = await openStudio({ apiName: null });
   await click('btnLoadSample');
