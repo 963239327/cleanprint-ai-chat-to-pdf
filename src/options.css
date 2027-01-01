@@ -200,6 +200,10 @@ body {
   gap: 12px;
 }
 
+.save-bar .btn {
+  flex: none;
+}
+
 .save-toast {
   font-size: 13px;
   font-weight: 700;
