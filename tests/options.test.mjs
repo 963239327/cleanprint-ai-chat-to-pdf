@@ -2,7 +2,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPage, pageBody, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
 import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
-import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
+import { createSdk, VALID, OFFLINE, REFUNDED, loadRealSdk, resetInOptions, storedText } from './helpers/sdk.mjs';
 import { accessibleName, unnamedControls } from './helpers/a11y.mjs';
 import { englishWords } from './helpers/i18n.mjs';
 
@@ -242,6 +242,20 @@ test('after Reset Key no copy of the key is left and nothing sends it again, wit
     await settle();
     assert.doesNotMatch(JSON.stringify(saved(resetInOldVersion)), new RegExp(KEY), 'a copy left by 1.1.11 goes on the next open');
   }
+});
+
+test('a reset in another tab while this one waits for Gumroad leaves no key and no Pro (#65)', async () => {
+  let gumroad;
+  const { page, api, $ } = await openOptions({
+    sdk: null,
+    storage: { [LICENSE]: { key: KEY } },
+    beforeLoad: (p) => { gumroad = loadRealSdk(p, { waiting: [] }); },
+  });
+  resetInOptions(page.window, api, LICENSE);
+  gumroad.waiting.shift()();
+  await flush(20);
+  assert.equal(licenseUi($).pro, false);
+  assert.equal(storedText(page.window, api).includes(KEY), false);
 });
 
 test('Reset Key still works when the page may not use localStorage', async () => {

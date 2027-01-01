@@ -2,7 +2,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPage, pageBody, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
 import { createExtensionApi, callsTo, plain } from './helpers/extension-api.mjs';
-import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
+import { createSdk, VALID, OFFLINE, REFUNDED, loadRealSdk, resetInOptions, storedText } from './helpers/sdk.mjs';
 import { readDocx } from './helpers/docx.mjs';
 import { accessibleName, unnamedControls } from './helpers/a11y.mjs';
 import { englishWords } from './helpers/i18n.mjs';
@@ -38,6 +38,7 @@ async function openStudio({ storage = {}, sdk = createSdk(), apiName = 'chrome',
   if (sdk) page.window.CraftLeafSDK = sdk;
   if (language !== undefined) Object.defineProperty(page.window, 'navigator', { value: { language }, configurable: true });
   beforeLoad?.(page);
+  page.load('pages.js');
   page.load('docx.js');
   page.load('queue-studio.js');
   await flush();
@@ -550,6 +551,66 @@ test('Reset Key, or a licence the popup removed, locks the open studio', async (
     await flush();
     assert.equal(gateShown(), true, JSON.stringify(change));
   }
+});
+
+test('a reset while Gumroad is still answering leaves no key and no Pro, with the real licence SDK (#65)', async () => {
+  for (const permalink of ['cleanprint-pro', 'craftleaf-all-access']) {
+    let gumroad;
+    const { page, api, gateShown } = await openStudio({
+      sdk: null,
+      storage: { [LICENSE]: { key: KEY } },
+      beforeLoad: (p) => { gumroad = loadRealSdk(p, { permalink, waiting: [] }); },
+    });
+    assert.deepEqual(gumroad.requests, [KEY]);
+
+    resetInOptions(page.window, api, LICENSE);
+    await flush();
+    while (gumroad.waiting.length) {
+      gumroad.waiting.shift()();
+      await flush(20);
+    }
+    assert.equal(gateShown(), true);
+    assert.equal(storedText(page.window, api).includes(KEY), false);
+  }
+});
+
+test('a reset while the unlocked studio is open removes its copy of the key too (#65)', async () => {
+  let gumroad;
+  const { page, api, gateShown } = await openStudio({
+    sdk: null,
+    storage: { [LICENSE]: { key: KEY } },
+    beforeLoad: (p) => { gumroad = loadRealSdk(p); },
+  });
+  await flush(20);
+  assert.equal(gateShown(), false);
+  assert.equal(storedText(page.window, api).includes(KEY), true);
+
+  api.storage.local.set({ [LICENSE]: { unlocked: false } }, () => {});
+  await flush();
+  assert.equal(gateShown(), true);
+  assert.equal(storedText(page.window, api).includes(KEY), false);
+  assert.deepEqual(new Set(gumroad.requests), new Set([KEY]));
+});
+
+test('a copy left by a reset in 1.1.11 goes when only the studio is opened (#65)', async () => {
+  const leftover = { craftleaf_gumroad_key_v3_cleanPrintPro: JSON.stringify({ slot: 'cleanPrintPro', licenseKey: KEY }) };
+  const open = async (saved) => {
+    let gumroad;
+    const studio = await openStudio({
+      sdk: null,
+      storage: { [LICENSE]: { unlocked: false } },
+      beforeLoad: (p) => { gumroad = loadRealSdk(p, { saved }); },
+    });
+    await flush(20);
+    return { ...studio, gumroad };
+  };
+  const first = await open(leftover);
+  assert.deepEqual(first.gumroad.requests, [KEY], 'the SDK sends it once while loading');
+  assert.equal(storedText(first.page.window, first.api).includes(KEY), false);
+
+  const second = await open(Object.fromEntries(Object.entries(first.page.window.localStorage)));
+  assert.deepEqual(second.gumroad.requests, []);
+  assert.equal(second.gateShown(), true);
 });
 
 test("Firefox's promise-based browser.* API works the same", async () => {

@@ -31,7 +31,15 @@
     } catch (_e) { /* localStorage is blocked, so the SDK could not save a key either */ }
   }
 
+  // A page that starts a key check can get the answer after Reset Key, and the SDK then saves the key again (#65).
+  function forgetIfReset(licence) {
+    var wasReset = Boolean(licence && licence.unlocked === false);
+    if (wasReset) forgetCachedKeys();
+    return wasReset;
+  }
+
   root.CleanPrintPages = {
+    forgetIfReset: forgetIfReset,
     forgetCachedKeys: forgetCachedKeys,
     PRACTICE_URL: PRACTICE_URL,
     isStorePage: isStorePage,

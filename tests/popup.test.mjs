@@ -2,7 +2,7 @@ import { test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createPage, pageBody, createRealm, runScript, flush, closePages } from './helpers/dom.mjs';
 import { createExtensionApi, callsTo, deliverMessage } from './helpers/extension-api.mjs';
-import { createSdk, VALID, OFFLINE, REFUNDED } from './helpers/sdk.mjs';
+import { createSdk, VALID, OFFLINE, REFUNDED, loadRealSdk, resetInOptions, storedText } from './helpers/sdk.mjs';
 import { ARTICLE } from './helpers/fixtures.mjs';
 import { accessibleName, unnamedControls } from './helpers/a11y.mjs';
 import { englishWords } from './helpers/i18n.mjs';
@@ -857,4 +857,19 @@ test('one rating ask after the third export, for the store of the running browse
   assert.equal(zh.text('lnkRate'), '觉得 CleanPrint 好用？去商店给个评分 →');
   assert.equal(accessibleName(zh.$('btnRateDismiss')), '关闭提示');
   assert.deepEqual(unnamedControls(zh.popup.document), []);
+});
+
+test('a reset in Options while the popup waits for Gumroad leaves no key and no Pro (#65)', async () => {
+  let gumroad;
+  const { popup, api, $ } = await openPopup({
+    sdk: null,
+    storage: { [LICENSE]: { key: KEY } },
+    beforeLoad: (ctx) => { gumroad = loadRealSdk(ctx.popup, { waiting: [] }); },
+  });
+  const locked = $('tierBadge').className;
+  resetInOptions(popup.window, api, LICENSE);
+  gumroad.waiting.shift()();
+  await flush(20);
+  assert.equal($('tierBadge').className, locked);
+  assert.equal(storedText(popup.window, api).includes(KEY), false);
 });

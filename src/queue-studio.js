@@ -591,10 +591,12 @@
   function unlockWithSavedKey(lic) {
     if (studioState.isPro || !hasLicenceKey(lic) || !root.CraftLeafSDK) return;
     root.CraftLeafSDK.verifyLicense('cleanPrintPro', lic.key.trim()).then(function (vRes) {
-      if (vRes && vRes.valid) {
+      if (!vRes || !vRes.valid) return;
+      storageGet([LICENSE_KEY]).then(function (now) {
+        if (root.CleanPrintPages.forgetIfReset(now[LICENSE_KEY])) return;
         studioState.isPro = true;
         renderAll();
-      }
+      });
     });
   }
 
@@ -605,6 +607,7 @@
       var savedLang = data[LANG_KEY];
       lang = savedLang === 'zh' || (savedLang !== 'en' && /^zh/i.test(navigator.language || '')) ? 'zh' : 'en';
       applyLanguage();
+      root.CleanPrintPages.forgetIfReset(data[LICENSE_KEY]);
       studioState.isPro = Boolean(sdkUnlocked);
       studioState.clips = Array.isArray(data[QUEUE_KEY]) ? data[QUEUE_KEY] : [];
       renderAll();
@@ -623,6 +626,7 @@
               unlockWithSavedKey(changes[LICENSE_KEY].newValue);
             } else {
               // Reset Key, or the popup removed a key Gumroad rejected
+              root.CleanPrintPages.forgetIfReset(changes[LICENSE_KEY].newValue);
               studioState.isPro = false;
               renderAll();
             }

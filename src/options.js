@@ -142,14 +142,16 @@
 
       var lic = data[LICENSE_KEY];
       // Up to 1.1.11, Reset Key left the SDK's copy behind (#51).
-      if (lic && lic.unlocked === false) root.CleanPrintPages.forgetCachedKeys();
+      root.CleanPrintPages.forgetIfReset(lic);
       if (sdkUnlocked) {
         renderLicenseUi({ unlocked: true, mode: 'gumroad' });
       } else if (lic && typeof lic.key === 'string' && lic.key.trim().length >= 8 && root.CraftLeafSDK) {
         renderLicenseUi(null);
         root.CraftLeafSDK.verifyLicense('cleanPrintPro', lic.key.trim()).then(function (vRes) {
           if (vRes && vRes.valid) {
-            renderLicenseUi({ unlocked: true, mode: 'gumroad' });
+            storageGet([LICENSE_KEY]).then(function (now) {
+              if (!root.CleanPrintPages.forgetIfReset(now[LICENSE_KEY])) renderLicenseUi({ unlocked: true, mode: 'gumroad' });
+            });
           } else if (vRes && vRes.reason !== 'network_error') {
             var clearPatch = {};
             clearPatch[LICENSE_KEY] = null;
