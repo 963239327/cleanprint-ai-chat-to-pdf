@@ -41,7 +41,7 @@
       prefsNotSaved: '没有保存：浏览器没能保存更改。请先腾出空间，再试一次。',
       title: 'CleanPrint 网页与 AI 对话转 PDF — 设置与激活',
       appName: 'CleanPrint 网页与 AI 对话转 PDF',
-      headerSub: 'v1.1.0 · 100% 本地运行的 Manifest V3 扩展 · CraftLeaf Studio 出品',
+      headerSub: '100% 本地运行的 Manifest V3 扩展 · CraftLeaf Studio 出品',
       licenseTitle: '🔑 激活 Pro 终身版（一次性 $5.99）',
       licenseDesc1: '解锁多文章打印队列合集（自动生成目录）、学术衬线 / 极简瑞士 / 双栏学习 / 2-Up 小册子主题，以及浏览器页眉页脚移除。同时支持 ',
       licenseDesc2: ' 和通用 ',
@@ -176,7 +176,14 @@
     });
   }
 
+  // The installed version, never one typed into the page (#70).
+  function showVersion() {
+    var manifest = (api && api.runtime.getManifest && api.runtime.getManifest()) || {};
+    if (manifest.version) document.getElementById('optVersion').textContent = 'v' + manifest.version + ' · ';
+  }
+
   function initOptions() {
+    showVersion();
     var sdkUnlocked = Boolean(root.CraftLeafSDK && root.CraftLeafSDK.isUnlocked('cleanPrintPro', 'CLEANPRO'));
 
     storageGet([SETTINGS_KEY, LICENSE_KEY, LANG_KEY]).then(function (data) {

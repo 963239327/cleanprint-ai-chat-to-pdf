@@ -282,6 +282,7 @@ try {
   const queueMessages = await checkQueueMessages(context, id);
 
   const options = await open(`chrome-extension://${id}/options.html`);
+  assert.ok((await options.locator('.opt-brand p').textContent()).startsWith(`v${version} · `), 'Options names the installed version (#70)');
   await options.close();
 
   const studio = await open(`chrome-extension://${id}/queue-studio.html`);

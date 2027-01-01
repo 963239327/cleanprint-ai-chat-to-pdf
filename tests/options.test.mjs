@@ -57,6 +57,17 @@ test('every control has a name (#30)', async () => {
   assert.equal(accessibleName($('optFontSize')), 'Default Print Font Size (pt)');
 });
 
+test('the line under the title names the installed version, in both languages (#70)', async () => {
+  const line = async (language, manifest) => {
+    const { page } = await openOptions({ language, beforeLoad: ({ window }) => { if (manifest !== undefined) window.chrome.runtime.getManifest = () => manifest; } });
+    return page.document.querySelector('.opt-brand p').textContent;
+  };
+  assert.equal(await line('en-US', { version: '9.8.7' }), 'v9.8.7 · 100% Local Manifest V3 Extension · By CraftLeaf Studio');
+  assert.equal(await line('zh-CN', { version: '9.8.7' }), 'v9.8.7 · 100% 本地运行的 Manifest V3 扩展 · CraftLeaf Studio 出品');
+  assert.equal(await line('en-US', null), '100% Local Manifest V3 Extension · By CraftLeaf Studio');
+  assert.equal(await line('en-US'), '100% Local Manifest V3 Extension · By CraftLeaf Studio', 'no version when the page cannot read it');
+});
+
 test('the page follows the popup language: the saved choice, else the browser language (#29)', async () => {
   const en = await openOptions({ language: 'en-US' });
   assert.equal(en.page.document.documentElement.lang, 'en');
