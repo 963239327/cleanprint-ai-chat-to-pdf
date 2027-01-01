@@ -590,7 +590,7 @@ test('Clip Tab fills the queue to 40, then refuses the 41st clip and keeps every
 });
 
 test('Clip Tab says so when the browser could not store the clip, and the queue and count stay (#54)', async () => {
-  const messages = { en: 'Not saved: the queue is out of space. Print or remove a clip first.', 'zh-CN': '没有保存：队列空间已满。请先打印或移除一条剪藏。' };
+  const messages = { en: 'Not saved: the queue is out of space. Remove a clip first.', 'zh-CN': '没有保存：队列空间已满。请先移除一条剪藏。' };
   for (const [language, style] of [['en', 'throw'], ['zh-CN', 'reject'], ['en', 'callback-empty']]) {
     const p = await openPopup({ language, sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: [{ id: 'a', blocks: [] }] } });
     p.api.storage.local.writeStyle = style;

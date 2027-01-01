@@ -301,11 +301,11 @@ test('+ Queue asks free users to unlock and sends Pro clips to the extension', a
   api.runtime.messageHandler = () => ({ ok: false, reason: 'not_saved', count: 4 });
   pro.button('+ 加入打印队列').click();
   await flush();
-  assert.equal(pro.feedback(), '没有保存：队列空间已满，请先打印或移除一条剪藏');
+  assert.equal(pro.feedback(), '没有保存：队列空间已满，请先移除一条剪藏');
   pro.studio.activate({ lang: 'en' }, true);
   pro.button('+ Queue PDF').click();
   await flush();
-  assert.equal(pro.feedback(), 'Not saved: the queue is out of space. Print or remove a clip first', 'a full storage says so (#54)');
+  assert.equal(pro.feedback(), 'Not saved: the queue is out of space. Remove a clip first', 'a full storage says so (#54)');
 });
 
 test('+ Queue does nothing for Pro users when there is no extension messaging', () => {

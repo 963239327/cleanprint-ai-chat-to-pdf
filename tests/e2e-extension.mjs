@@ -11,6 +11,8 @@
  * Toolbar (#38): checkToolbarLayout measures the reader toolbar at 400–1280 px in en and zh and after scrolling.
  * Offline owner (#68, #71): checkOfflineNotice opens the popup 372x600, Options and Queue Studio with a saved key and
  * Gumroad unreachable.
+ * Queue messages (#73): checkQueueMessages clicks in Queue Studio at 1280x720 with 40 clips, with storage.local
+ * filled to the cap, and with an empty queue, and checks that each message can be seen.
  * Tooling, not product code (D-018). Run: `npm run pack && node tests/e2e-extension.mjs`
  */
 import assert from 'node:assert/strict';
@@ -149,6 +151,63 @@ async function checkOfflineNotice(context, id) {
   return `in sight at the top (ends at ${bottoms.join(' and ')} px of 600 in en and zh), and Options and Queue Studio say it too`;
 }
 
+// #73: what a click in Queue Studio answers can be seen without scrolling in a 1280x720 window.
+async function checkQueueMessages(context, id) {
+  const clips = (n) => Array.from({ length: n }, (_, i) => ({ id: `q${i}`, title: `Queued ${i + 1}`, domain: 'q.example', platform: 'Web', url: 'https://q.example/', wordCount: 2, estPages: 1, blocks: [{ type: 'paragraph', text: `Clip ${i + 1}.` }] }));
+  for (const lang of ['en', 'zh']) {
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(`queue messages: ${e.message}`));
+    await page.addInitScript(() => { window.fetch = async () => new Response(JSON.stringify({ success: true, purchase: { refunded: false, chargebacked: false } })); });
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const openWith = async (items) => {
+      await page.goto(`chrome-extension://${id}/options.html`);
+      await page.evaluate(async (all) => { localStorage.clear(); await chrome.storage.local.clear(); await chrome.storage.local.set(all); }, { cleanprint_lang_v1: lang, ...items });
+      await page.goto(`chrome-extension://${id}/queue-studio.html`);
+      await page.waitForFunction((n) => document.getElementById('lblClipCount').textContent === String(n), (items.cleanprint_queue_v1 || []).length, { timeout: 5000 });
+    };
+    const seen = async (msgId, words, name) => {
+      await page.waitForFunction(([el, re]) => new RegExp(re).test(document.getElementById(el)?.textContent), [msgId, words.source], { timeout: 5000 })
+        .catch(() => assert.fail(`${lang} ${name}: no message in #${msgId}`));
+      const m = await page.locator(`#${msgId}`).evaluate((el) => {
+        const b = el.getBoundingClientRect();
+        return { top: b.top, bottom: b.bottom, hit: el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2)), fits: el.scrollWidth <= el.clientWidth };
+      });
+      assert.ok(m.top >= 0 && m.bottom <= 720 && m.hit && m.fits, `${lang} ${name}: the message is in sight (${JSON.stringify(m)})`);
+      if (process.env.CLEANPRINT_SHOT_DIR) await page.screenshot({ path: path.join(process.env.CLEANPRINT_SHOT_DIR, `queue-${name}-${lang}.png`) });
+    };
+
+    await openWith({ cleanprint_queue_v1: clips(40) });
+    await page.click('#btnPrintCombined');
+    await seen('studioGateMsg', /CleanPrint Pro/, 'gate');
+    await page.click('#btnLoadSample');
+    await seen('queueMsg', lang === 'en' ? /^Queue is full/ : /^队列已满/, 'full');
+
+    await openWith({ cleanprint_queue_v1: clips(4) });
+    await page.evaluate(async () => {
+      const { local } = chrome.storage;
+      await local.set({ e2e_filler: '' });
+      await local.set({ e2e_filler: 'x'.repeat(local.QUOTA_BYTES - (await local.getBytesInUse(null)) - 200) });
+    });
+    await page.click('#btnLoadSample');
+    await seen('queueMsg', lang === 'en' ? /^Not saved/ : /^没有保存/, 'not-saved');
+    await page.waitForTimeout(300);
+    const counts = await page.evaluate(async () => [
+      Number(document.getElementById('lblClipCount').textContent),
+      document.querySelectorAll('.binder-chapter').length,
+      (await chrome.storage.local.get('cleanprint_queue_v1')).cleanprint_queue_v1.length,
+    ]);
+    assert.deepEqual(counts, [4, 4, 4], 'the screen shows the stored queue after a click that could not be saved');
+
+    await openWith({ cleanprint_license_v1: { key: 'E2E00000-0000-0000-0000-000000000000' } });
+    await page.waitForFunction(() => document.getElementById('proGateBox').classList.contains('hidden'), null, { timeout: 5000 });
+    await page.click('#btnPrintCombined');
+    await seen('printStatusHint', lang === 'en' ? /before printing/ : /^打印前/, 'empty-print');
+    await page.evaluate(() => { localStorage.clear(); return chrome.storage.local.clear(); });
+    await page.close();
+  }
+  return 'queue full, not saved and nothing to print are in sight at 1280x720 in en and zh';
+}
+
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cleanprint-e2e-'));
 const extDir = path.join(work, 'ext');
 fs.mkdirSync(extDir);
@@ -219,6 +278,8 @@ try {
 
   const offlineNotice = await checkOfflineNotice(context, id);
 
+  const queueMessages = await checkQueueMessages(context, id);
+
   const options = await open(`chrome-extension://${id}/options.html`);
   await options.close();
 
@@ -284,7 +345,7 @@ try {
 
   assert.deepEqual(errors, [], 'no page errors');
   assert.deepEqual(outside, [], 'no request leaves the extension or the local page');
-  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio, the Gemini reader and its .docx export work; the offline owner's notice is ${offlineNotice}; the reader toolbar ${toolbar}; the #32 steps print to an A4 PDF that reads back ${printed}; 0 errors, 0 outside requests`);
+  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio, the Gemini reader and its .docx export work; the offline owner's notice is ${offlineNotice}; in Queue Studio ${queueMessages}; the reader toolbar ${toolbar}; the #32 steps print to an A4 PDF that reads back ${printed}; 0 errors, 0 outside requests`);
 } finally {
   await context?.close();
   server.close();

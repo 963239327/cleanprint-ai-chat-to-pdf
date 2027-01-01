@@ -52,7 +52,7 @@
       addDocx: 'Add at least 1 clip (or click "+ Sample Pack") before exporting.',
       savedDocx1: 'Saved ', savedDocx2: ' clip(s) as one .docx file.',
       confirmClear: 'Remove all {count} clips from the queue? This cannot be undone.',
-      notSaved: 'Not saved: the queue is out of space. Print or remove a clip first.',
+      notSaved: 'Not saved: the queue is out of space. Remove a clip first.',
       keyNotSaved: 'Pro is on for now, but the browser could not save your key. Remove a clip to free space, then enter the key again.',
       queueFull: 'Queue is full (40 clips). Remove one first; nothing was replaced.'
     },
@@ -78,7 +78,7 @@
       addDocx: '导出前请至少添加 1 条剪藏（或点“+ 示例合集”）。',
       savedDocx1: '已把 ', savedDocx2: ' 条剪藏保存为一个 .docx 文件。',
       confirmClear: '要从队列中移除全部 {count} 条剪藏吗？此操作无法撤销。',
-      notSaved: '没有保存：队列空间已满。请先打印或移除一条剪藏。',
+      notSaved: '没有保存：队列空间已满。请先移除一条剪藏。',
       keyNotSaved: '本次已激活 Pro，但浏览器没能保存密钥。请先移除一条剪藏腾出空间，再重新输入密钥。',
       queueFull: '队列已满（40 条）。请先移除一条；现有内容没有被替换。',
       title: 'CleanPrint Pro — 多文章打印队列与小册子工作室',
@@ -369,10 +369,22 @@
     return frag;
   }
 
+  // A message below the visible part of the sidebar makes the button look dead, so it is scrolled into view (#73).
+  function say(id, text) {
+    var node = document.getElementById(id);
+    node.textContent = text;
+    node.scrollIntoView({ block: 'nearest' });
+  }
+
+  // The queue has room again: "not saved" and "queue is full" no longer hold.
+  function clearQueueMsg() {
+    var node = document.getElementById('queueMsg');
+    if (node.textContent === t('notSaved') || node.textContent === t('queueFull')) node.textContent = '';
+  }
+
   // Shows the new queue at once and goes back to the previous one when it could not be saved (#54).
   function applyClips(next) {
     var before = studioState.clips;
-    var hint = document.getElementById('printStatusHint');
     var patch = {};
     patch[QUEUE_KEY] = next;
     studioState.clips = next;
@@ -381,10 +393,10 @@
       if (!saved) {
         studioState.clips = before;
         renderAll();
-        hint.textContent = t('notSaved');
+        say('queueMsg', t('notSaved'));
         return;
       }
-      if (hint.textContent === t('notSaved')) hint.textContent = '';
+      clearQueueMsg();
       if (api && api.runtime && api.runtime.sendMessage) {
         api.runtime.sendMessage({ type: 'SYNC_BADGE' });
       }
@@ -631,7 +643,7 @@
     patch[LICENSE_KEY] = { key: key, mode: mode, cachedAt: new Date().toISOString() };
     storageSet(patch).then(function (saved) {
       renderAll();
-      if (!saved) document.getElementById('printStatusHint').textContent = t('keyNotSaved');
+      if (!saved) say('queueMsg', t('keyNotSaved'));
     });
   }
 
@@ -655,6 +667,7 @@
           if (changes[QUEUE_KEY]) {
             studioState.clips = Array.isArray(changes[QUEUE_KEY].newValue) ? changes[QUEUE_KEY].newValue : [];
             renderAll();
+            clearQueueMsg();
           }
           if (changes[LICENSE_KEY]) {
             if (root.CleanPrintPages.savedKey(changes[LICENSE_KEY].newValue)) {
@@ -717,7 +730,7 @@
       studioState.clips.forEach(function (c) { queued[c && c.id] = true; });
       var samples = buildSampleClips().filter(function (c) { return !queued[c.id]; });
       if (samples.length && studioState.clips.length >= MAX_QUEUE) {
-        document.getElementById('printStatusHint').textContent = t('queueFull');
+        say('queueMsg', t('queueFull'));
         return;
       }
       applyClips(studioState.clips.concat(samples.slice(0, Math.max(0, MAX_QUEUE - studioState.clips.length))));
@@ -754,7 +767,7 @@
         return;
       }
       if (!studioState.clips.length) {
-        document.getElementById('printStatusHint').textContent = t('addPrint');
+        say('printStatusHint', t('addPrint'));
         return;
       }
       root.print();
@@ -768,12 +781,12 @@
         return;
       }
       if (!studioState.clips.length) {
-        document.getElementById('printStatusHint').textContent = t('addDocx');
+        say('printStatusHint', t('addDocx'));
         return;
       }
       exportBinderDocx();
       countExport();
-      document.getElementById('printStatusHint').textContent = t('savedDocx1') + studioState.clips.length + t('savedDocx2');
+      say('printStatusHint', t('savedDocx1') + studioState.clips.length + t('savedDocx2'));
     });
   }
 

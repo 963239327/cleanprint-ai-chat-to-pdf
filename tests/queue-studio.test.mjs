@@ -356,20 +356,24 @@ test('+ Sample Pack on a full queue says so and writes nothing (#43)', async () 
   const forty = Array.from({ length: 40 }, (_, i) => clip(i + 1));
   const en = await openStudio({ storage: { [QUEUE]: forty } });
   await en.click('btnLoadSample');
-  assert.equal(en.$('printStatusHint').textContent, 'Queue is full (40 clips). Remove one first; nothing was replaced.');
+  assert.equal(en.$('queueMsg').textContent, 'Queue is full (40 clips). Remove one first; nothing was replaced.');
   assert.deepEqual(callsTo(en.api, 'storage.set'), []);
   assert.deepEqual(en.api.data[QUEUE], forty);
 
   const zh = await openStudio({ storage: { [LANG]: 'zh', [QUEUE]: forty } });
   await zh.click('btnLoadSample');
-  assert.equal(zh.$('printStatusHint').textContent, '队列已满（40 条）。请先移除一条；现有内容没有被替换。');
+  assert.equal(zh.$('queueMsg').textContent, '队列已满（40 条）。请先移除一条；现有内容没有被替换。');
+
+  await zh.click(zh.$('clipItemsList').querySelector('.icon-btn:last-child'));
+  assert.equal(zh.api.data[QUEUE].length, 39);
+  assert.equal(zh.$('queueMsg').textContent, '', 'there is room again');
 
   const withSamples = await openStudio({ storage: { [QUEUE]: forty.slice(0, 38) } });
   await withSamples.click('btnLoadSample');
-  const hint = withSamples.$('printStatusHint').textContent;
+  const hint = withSamples.$('queueMsg').textContent;
   await withSamples.click('btnLoadSample');
   assert.equal(withSamples.api.data[QUEUE].length, 40);
-  assert.equal(withSamples.$('printStatusHint').textContent, hint, 'samples already queued: nothing to report');
+  assert.equal(withSamples.$('queueMsg').textContent, hint, 'samples already queued: nothing to report');
 });
 
 test('Unlock verifies the key with Gumroad, saves it and keeps the studio unlocked', async () => {
@@ -632,12 +636,12 @@ test('storage failures leave an empty, usable studio', async () => {
 });
 
 test('a change the browser could not store is undone and reported (#54)', async () => {
-  const messages = { en: 'Not saved: the queue is out of space. Print or remove a clip first.', zh: '没有保存：队列空间已满。请先打印或移除一条剪藏。' };
+  const messages = { en: 'Not saved: the queue is out of space. Remove a clip first.', zh: '没有保存：队列空间已满。请先移除一条剪藏。' };
   for (const [language, style] of [['en', 'throw'], ['zh', 'reject'], ['en', 'callback-empty']]) {
     const { $, api, click, texts } = await openStudio({ language, sdk: createSdk({ unlocked: true }), storage: { [QUEUE]: [clip(1), clip(2)] } });
     api.storage.local.writeStyle = style;
     await click('btnLoadSample');
-    assert.equal($('printStatusHint').textContent, messages[language], style);
+    assert.equal($('queueMsg').textContent, messages[language], style);
     assert.equal($('lblClipCount').textContent, '2', style);
     assert.equal(texts('.binder-chapter').length, 2, style);
     assert.equal(api.data[QUEUE].length, 2, style);
@@ -645,7 +649,7 @@ test('a change the browser could not store is undone and reported (#54)', async 
 
     api.storage.local.writeStyle = 'callback';
     await click('btnLoadSample');
-    assert.equal($('printStatusHint').textContent, '', style);
+    assert.equal($('queueMsg').textContent, '', style);
     assert.equal(api.data[QUEUE].length, 4, style);
   }
 });
@@ -717,7 +721,7 @@ test('a valid key the browser could not save unlocks this page only, and says so
     $('inpStudioKey').value = KEY;
     await click('btnStudioUnlock');
     assert.equal(gateShown(), false);
-    assert.match($('printStatusHint').textContent, message);
+    assert.match($('queueMsg').textContent, message);
     assert.equal(api.data[LICENSE], undefined);
   }
 });

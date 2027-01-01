@@ -221,6 +221,22 @@ body {
   border-color: #7f1d1d;
 }
 
+.queue-msg {
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  color: #fcd34d;
+}
+
+.queue-msg:not(:empty) {
+  margin-bottom: 8px;
+}
+
+.queue-msg,
+.sb-foot-note {
+  scroll-margin: 12px;
+}
+
 .clip-items {
   display: flex;
   flex-direction: column;
