@@ -269,6 +269,7 @@
       });
     });
 
+    var toastTimer;
     document.getElementById('optBtnSavePrefs').addEventListener('click', function () {
       storageGet([SETTINGS_KEY]).then(function (data) {
         var existing = data[SETTINGS_KEY] || {};
@@ -286,7 +287,9 @@
           var toast = document.getElementById('optSaveToast');
           toast.textContent = t(saved ? 'saved' : 'prefsNotSaved');
           toast.classList.toggle('err', !saved);
-          if (saved) setTimeout(function () { toast.textContent = ''; }, 2200);
+          // An earlier save's timer must not wipe this message (#66 review).
+          clearTimeout(toastTimer);
+          if (saved) toastTimer = setTimeout(function () { toast.textContent = ''; }, 2200);
         });
       });
     });

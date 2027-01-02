@@ -58,7 +58,15 @@ export function createPage({ url = 'https://example.com/', body = '', title, now
   let closed = 0;
 
   const define = (name, value) => Object.defineProperty(window, name, { value, configurable: true, writable: true });
-  define('setTimeout', (fn, ms) => timers.push({ fn, ms }));
+  let lastTimer = 0;
+  define('setTimeout', (fn, ms) => {
+    timers.push({ id: ++lastTimer, fn, ms });
+    return lastTimer;
+  });
+  define('clearTimeout', (id) => {
+    const at = timers.findIndex((t) => t.id === id);
+    if (at !== -1) timers.splice(at, 1);
+  });
   define('print', () => printed.push('print'));
   define('scrollTo', (x, y) => scrolls.push([x, y]));
   define('close', () => { closed++; });

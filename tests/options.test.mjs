@@ -323,8 +323,20 @@ test('Save Preferences keeps other settings, clamps the font size and confirms b
     assert.deepEqual(api.data[SETTINGS], { theme: 'academic-serif', fontSize: saved, lowInk: false, hideImages: true }, typed);
   }
   assert.equal($('optSaveToast').textContent, '✓ Saved!');
-  assert.deepEqual(page.runTimers(), [2200, 2200, 2200, 2200, 2200]);
+  assert.deepEqual(page.runTimers(), [2200], 'only the last save clears the message');
   assert.equal($('optSaveToast').textContent, '');
+});
+
+test("a failed save keeps its message when an earlier save's timer runs out (#66 review)", async () => {
+  const { $, click, api, page } = await openOptions();
+  await click('optBtnSavePrefs');
+  assert.equal($('optSaveToast').textContent, '✓ Saved!');
+
+  api.storage.local.style = 'reject';
+  await click('optBtnSavePrefs');
+  page.runTimers();
+  assert.match($('optSaveToast').textContent, /^Not saved/);
+  assert.equal($('optSaveToast').classList.contains('err'), true);
 });
 
 test('Save Preferences works before any settings exist', async () => {
