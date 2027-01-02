@@ -135,6 +135,22 @@
     }
   }
 
+  function showFree(message) {
+    document.getElementById('optLicenseInput').value = '';
+    document.getElementById('optLicenseStatus').textContent = message;
+    document.getElementById('optLicenseStatus').className = 'status-msg';
+    renderLicenseUi(null);
+  }
+
+  // Reset Key in another tab, or a key another page removed because Gumroad rejected it (#75).
+  function followRemovedKey(changes, area) {
+    if (area !== 'local' || !changes[LICENSE_KEY]) return;
+    var licence = changes[LICENSE_KEY].newValue;
+    if (root.CleanPrintPages.savedKey(licence)) return;
+    var wasReset = root.CleanPrintPages.forgetIfReset(licence);
+    if (document.getElementById('optTierBadge').classList.contains('pro')) showFree(wasReset ? t('cleared') : '');
+  }
+
   function showLicenseError(key) {
     var statusEl = document.getElementById('optLicenseStatus');
     statusEl.textContent = t(key);
@@ -220,6 +236,8 @@
       }
     });
 
+    if (api && api.storage && api.storage.onChanged) api.storage.onChanged.addListener(followRemovedKey);
+
     document.getElementById('optBtnVerify').addEventListener('click', function () {
       var typed = (document.getElementById('optLicenseInput').value || '').trim();
       if (!root.CraftLeafSDK) {
@@ -247,10 +265,7 @@
           showLicenseError('notCleared');
           return;
         }
-        document.getElementById('optLicenseInput').value = '';
-        document.getElementById('optLicenseStatus').textContent = t('cleared');
-        document.getElementById('optLicenseStatus').className = 'status-msg';
-        renderLicenseUi({ unlocked: false });
+        showFree(t('cleared'));
       });
     });
 

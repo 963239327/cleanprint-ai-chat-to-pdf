@@ -269,6 +269,34 @@ test('a reset in another tab while this one waits for Gumroad leaves no key and 
   assert.equal(storedText(page.window, api).includes(KEY), false);
 });
 
+test('a Pro page turns free when another page resets or removes the key (#75)', async () => {
+  const openPro = () => openOptions({ storage: { [LICENSE]: { key: KEY } }, sdk: createSdk({ licenses: { [KEY]: VALID } }) });
+  const removed = async (newValue, area = 'local', changed = LICENSE) => {
+    const { api, $ } = await openPro();
+    assert.equal(licenseUi($).pro, true);
+    api.storage.onChanged.dispatch({ [changed]: { oldValue: { key: KEY }, newValue } }, area);
+    await flush();
+    return { ui: licenseUi($), field: $('optLicenseInput').value !== '', message: $('optLicenseStatus').textContent };
+  };
+  const free = { badge: 'FREE EDITION', pro: false, resetVisible: false };
+  assert.deepEqual(await removed({ unlocked: false }), { ui: free, field: false, message: 'License cleared on this browser profile.' });
+  assert.deepEqual(await removed(null), { ui: free, field: false, message: '' }, 'a key Gumroad rejected');
+  for (const unrelated of [[{ key: KEY }], [{ unlocked: false }, 'sync'], [{}, 'local', SETTINGS]]) {
+    assert.equal((await removed(...unrelated)).ui.pro, true, JSON.stringify(unrelated));
+  }
+});
+
+test('a reset in another page keeps a newer message on a page that is already free (#75)', async () => {
+  const { api, $, click } = await openOptions({ sdk: createSdk({ licenses: { [KEY]: REFUNDED } }) });
+  $('optLicenseInput').value = KEY;
+  await click('optBtnVerify');
+  const message = $('optLicenseStatus').textContent;
+  assert.notEqual(message, '');
+  api.storage.onChanged.dispatch({ [LICENSE]: { newValue: { unlocked: false } } }, 'local');
+  assert.equal($('optLicenseStatus').textContent, message);
+  assert.equal($('optLicenseInput').value, KEY, 'the typed key stays');
+});
+
 test('Reset Key still works when the page may not use localStorage', async () => {
   const { $, click, api } = await openOptions({
     sdk: createSdk({ unlocked: true }),

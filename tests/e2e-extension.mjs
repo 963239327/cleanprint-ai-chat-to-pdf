@@ -13,6 +13,7 @@
  * Gumroad unreachable.
  * Queue messages (#73, #74): checkQueueMessages clicks in Queue Studio at 1280x720 with 40 clips, with storage.local
  * filled to the cap, and with an empty queue, and checks that each message can be seen.
+ * Two Options tabs (#75): checkResetAcrossTabs presses Reset Key in one and expects the other to turn free.
  * Tooling, not product code (D-018). Run: `npm run pack && node tests/e2e-extension.mjs`
  */
 import assert from 'node:assert/strict';
@@ -209,6 +210,35 @@ async function checkQueueMessages(context, id) {
   return 'queue full, not saved and nothing to print are in sight at 1280x720 in en and zh';
 }
 
+// #75: with a Pro key saved and Options open in two tabs, Reset Key in the first turns the second free without a reload.
+async function checkResetAcrossTabs(context, id) {
+  const open = async () => {
+    const page = await context.newPage();
+    page.on('pageerror', (e) => errors.push(`two Options tabs: ${e.message}`));
+    await page.addInitScript(() => { window.fetch = async () => new Response(JSON.stringify({ success: true, purchase: { refunded: false, chargebacked: false } })); });
+    await page.goto(`chrome-extension://${id}/options.html`);
+    return page;
+  };
+  const isPro = (page, pro) => page.waitForFunction((want) => document.getElementById('optTierBadge').classList.contains('pro') === want, pro, { timeout: 5000 });
+  const first = await open();
+  await first.evaluate(() => chrome.storage.local.set({ cleanprint_lang_v1: 'en', cleanprint_license_v1: { key: 'E2E00000-0000-0000-0000-000000000000' } }));
+  await first.reload();
+  const second = await open();
+  await isPro(first, true);
+  await isPro(second, true);
+  await first.click('#optBtnDeactivate');
+  await isPro(second, false).catch(() => assert.fail('the second Options tab still shows Pro after Reset Key in the first'));
+  for (const page of [first, second]) {
+    assert.equal(await page.locator('#optLicenseStatus').textContent(), 'License cleared on this browser profile.');
+    assert.equal(await page.locator('#optLicenseInput').inputValue(), '');
+    assert.equal(await page.locator('#optBtnDeactivate').isVisible(), false);
+  }
+  await first.evaluate(() => { localStorage.clear(); return chrome.storage.local.clear(); });
+  await first.close();
+  await second.close();
+  return 'Reset Key in one Options tab turns the other free';
+}
+
 const work = fs.mkdtempSync(path.join(os.tmpdir(), 'cleanprint-e2e-'));
 const extDir = path.join(work, 'ext');
 fs.mkdirSync(extDir);
@@ -281,6 +311,8 @@ try {
 
   const queueMessages = await checkQueueMessages(context, id);
 
+  const resetAcrossTabs = await checkResetAcrossTabs(context, id);
+
   const options = await open(`chrome-extension://${id}/options.html`);
   assert.ok((await options.locator('.opt-brand p').textContent()).startsWith(`v${version} · `), 'Options names the installed version (#70)');
   await options.close();
@@ -347,7 +379,7 @@ try {
 
   assert.deepEqual(errors, [], 'no page errors');
   assert.deepEqual(outside, [], 'no request leaves the extension or the local page');
-  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio, the Gemini reader and its .docx export work; the offline owner's notice is ${offlineNotice}; in Queue Studio ${queueMessages}; the reader toolbar ${toolbar}; the #32 steps print to an A4 PDF that reads back ${printed}; 0 errors, 0 outside requests`);
+  console.log(`✅ e2e: v${version} loaded unpacked from ${path.basename(ZIP)} (id ${id}); one welcome tab on install, store-page practice offer, popup, options, Queue Studio, the Gemini reader and its .docx export work; the offline owner's notice is ${offlineNotice}; in Queue Studio ${queueMessages}; ${resetAcrossTabs}; the reader toolbar ${toolbar}; the #32 steps print to an A4 PDF that reads back ${printed}; 0 errors, 0 outside requests`);
 } finally {
   await context?.close();
   server.close();
